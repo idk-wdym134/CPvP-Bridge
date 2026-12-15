@@ -1,6 +1,7 @@
 package dev.hafiz.rpc;
 
 import com.google.gson.*;
+import dev.hafiz.rpc.core.PresenceTemplates.Profile;
 import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.file.*;
@@ -13,6 +14,12 @@ final class Settings {
     String applicationId="1582398046057140328";
     boolean cpvpHook=true;
     String bridgeKey="";
+    boolean showTimer=true;
+    Profile menu=new Profile();
+    Profile singleplayer=new Profile();
+    Profile multiplayer=new Profile();
+    Profile profile(int index){return index==0?menu:index==1?singleplayer:multiplayer;}
+
     static Settings load(){
         if(Files.isRegularFile(PATH)){
             try{
@@ -20,6 +27,9 @@ final class Settings {
                 if(s!=null){
                     if(s.applicationId==null)s.applicationId="";
                     if(s.bridgeKey==null)s.bridgeKey="";
+                    s.menu=s.menu==null?new Profile():s.menu.copy();
+                    s.singleplayer=s.singleplayer==null?new Profile():s.singleplayer.copy();
+                    s.multiplayer=s.multiplayer==null?new Profile():s.multiplayer.copy();
                     return s;
                 }
             }catch(Exception e){Logger.getLogger("Minecraft Rich Presence").warning("Invalid RPC config; using disabled defaults.");}
