@@ -11,6 +11,7 @@ public final class CPvPBridge implements ModInitializer {
 
     @Override public void onInitialize() {
         FabricLoader loader = FabricLoader.getInstance();
+        Training.init();
         if (loader.isModLoaded("cpvp_amarite_bridge") || loader.isModLoaded("cpvp_invictus_bridge")) {
             throw new IllegalStateException("Remove both legacy CPvP Bridge JARs before installing CPvP Bridge.");
         }

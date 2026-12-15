@@ -1,30 +1,44 @@
-# Alpha 1 build
+# CPvP Bridge Alpha 2 — test build
 
-This is a transitional experimental package for Minecraft 1.19.2, Quilt and Java 17.
-It compiles the new bootstrap and combines the original project-owned Amarite and
-Invictus bridge bytecode. The original third-party dependency mods are not included.
+Minecraft Java 1.19.2, Quilt Loader 0.29.1+, Java 17+, Carpet 1.4.84,
+QFAPI 4.0.0-beta.30 / QSL 3.0.0-beta.29. Install compatible gameplay mods separately.
 
-## Local build
+## Build
+GitHub Actions: select the dev/alpha-2 branch, Build CPvP Bridge.
+Use the successful CPvP-Bridge-alpha2 artifact, which must contain
+CPvP-Bridge-0.2.0-alpha.2.jar. Local: install Java 17, Python 3, Gradle 8.6;
+run gradle --no-daemon build. Loom compiles against real Minecraft/Yarn/Fabric API.
+The project-owned legacy class files are merged only after remapping.
+Old compile-api stubs are not used.
 
-Requirements: JDK 17 (or a newer JDK supporting --release 17) and Python 3.
+## Install and test
+1. Back up the private training world. Despawn existing bots using Alpha 6 first.
+2. Remove the legacy Amarite/Invictus bridge JARs and any unified Alpha 1 JAR.
+3. Remove the standalone CPvP Alpha 6 training datapack from world/datapacks.
+   Keep the separate cpvp_arena datapack in Void Training Arena v2.
+4. Install Alpha 2 and dependencies, enter the world and run /reload if needed.
+5. Stand on flat arena ground (e.g. /cpvp arena center), switch to Survival.
+6. /cpvp:menu opens a vanilla chest UI. Left-click head spawns a solo bot;
+   right-click despawns. Choose a mode, teammates if applicable, and Start.
+7. /cpvp stop before changing modes; wait for native cleanup.
+8. /cpvp locator on/off, /cpvp locate diansu, /cpvp recall all.
+9. /cpvp arena enchant and /cpvp arena repair work with arena world pack.
+10. Report latest.log, exact mods, and the mode tested.
 
-Run from the repository root:
-
-```sh
-python3 tools/build.py
-```
-
-Output: build/libs/CPvP-Bridge-0.1.0-alpha.1.jar.
-
-The script verifies the SHA-256 hashes of the two original bridge JARs,
-checks Java 17 class-file versions, and excludes compile-only API signatures
-from the resulting JAR. The original bridge implementation source is not yet
-reconstructed; this is not a full from-source build.
-
-## Testing
-
-Remove the two standalone legacy CPvP bridge JARs before installing the unified
-JAR. Use the existing Alpha 6 datapack and compatible third-party dependencies.
-Test in a backed-up private training world. A successful CI build is a static
-packaging check, not proof of in-game compatibility. LiveBridge and additional
-Enchancement/Elysium-specific integrations are not implemented in this alpha.
+## Known limits
+- Experimental; no in-game validation yet. Real Quilt runtime compatibility
+  must be tested even if CI compiles.
+- The existing legacy native bridges still select a human target. The Alpha 7
+  datapack uses per-bot enemy tags and teams for melee targeting; initiation
+  of legacy native abilities is suppressed for allies and in FFA, so those
+  modes do not yet provide full modded-ability parity. Native AoE may still
+  affect allies. Existing player scoreboard teams are not overwritten.
+- Solo and All Bots vs Player retain the original ability path; SyuSpikee
+  case correction is static-validated, not runtime-tested.
+- Locator uses current server-player positions, same dimension only, maximum
+  eight markers, every 10 ticks, with cached vanilla skin lookup and fallback.
+  It never force-loads extra chunks. Overlapping markers can share a lane.
+- Real accounts must not be present under reserved bot names. Private fresh
+  training world only; existing fake-player data may share account UUIDs.
+- This build does not implement later LiveBridge, Expert/Nightmare,
+  full ability-aware team combat, or persistent loadout editor.

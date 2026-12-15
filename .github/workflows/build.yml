@@ -16,10 +16,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build and verify JAR
-        run: python3 tools/build.py
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.6'
+      - name: Generate and validate bundled datapack
+        run: python3 tools/build.py prepare
+      - name: Compile against Minecraft 1.19.2 and package
+        run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: CPvP-Bridge-alpha1
-          path: build/libs/CPvP-Bridge-*.jar
+          name: CPvP-Bridge-alpha2
+          path: build/libs/CPvP-Bridge-0.2.0-alpha.2.jar
           if-no-files-found: error

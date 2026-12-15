@@ -1,0 +1,38 @@
+plugins {
+    id 'fabric-loom' version '1.6.12'
+    id 'java'
+}
+group = 'dev.hafiz'
+version = '0.2.0-alpha.2'
+base { archivesName = 'cpvp-core' }
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+dependencies {
+    minecraft 'com.mojang:minecraft:1.19.2'
+    mappings 'net.fabricmc:yarn:1.19.2+build.28:v2'
+    modImplementation 'net.fabricmc:fabric-loader:0.14.25'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.76.0+1.19.2'
+}
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+def generated = layout.buildDirectory.dir('generated/cpvp')
+tasks.register('generateTrainingPack', Exec) {
+    inputs.file('legacy/alpha6-data.b64')
+    inputs.file('tools/build.py')
+    outputs.dir(generated)
+    commandLine 'python3', 'tools/build.py', 'prepare'
+}
+sourceSets.main.resources.srcDir(generated)
+tasks.named('processResources') { dependsOn 'generateTrainingPack' }
+tasks.register('packageBridge', Exec) {
+    dependsOn 'remapJar'
+    commandLine 'python3', 'tools/build.py', 'package'
+}
+tasks.named('build') { dependsOn 'packageBridge' }

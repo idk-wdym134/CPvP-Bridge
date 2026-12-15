@@ -1,12 +1,34 @@
 {
   "schemaVersion": 1,
   "id": "cpvp_bridge",
-  "version": "0.1.0-alpha.1",
+  "version": "0.2.0-alpha.2",
   "name": "CPvP Bridge",
-  "description": "Unified experimental Amarite and Invictus integrations for private Carpet PvP training on Quilt 1.19.2.",
+  "description": "Experimental unified bridge and bundled Carpet PvP training pack for private Quilt 1.19.2 training worlds.",
   "environment": "*",
-  "entrypoints": { "main": ["dev.hafiz.cpvp.CPvPBridge"] },
-  "depends": { "minecraft": "1.19.2", "java": ">=17", "carpet": "1.4.84", "fabric-lifecycle-events-v1": "*" },
-  "breaks": { "cpvp_amarite_bridge": "*", "cpvp_invictus_bridge": "*" },
-  "contact": { "sources": "https://github.com/idk-wdym134/CPvP-Bridge", "issues": "https://github.com/idk-wdym134/CPvP-Bridge/issues" }
+  "entrypoints": {
+    "main": [
+      "dev.hafiz.cpvp.CPvPBridge"
+    ],
+    "client": [
+      "dev.hafiz.cpvp.LocatorHud"
+    ]
+  },
+  "depends": {
+    "minecraft": "1.19.2",
+    "java": ">=17",
+    "quilt_loader": ">=0.29.1",
+    "carpet": "1.4.84",
+    "fabric-lifecycle-events-v1": "*",
+    "fabric-command-api-v2": "*",
+    "fabric-networking-api-v1": "*",
+    "fabric-rendering-v1": "*"
+  },
+  "breaks": {
+    "cpvp_amarite_bridge": "*",
+    "cpvp_invictus_bridge": "*"
+  },
+  "contact": {
+    "sources": "https://github.com/idk-wdym134/CPvP-Bridge",
+    "issues": "https://github.com/idk-wdym134/CPvP-Bridge/issues"
+  }
 }
