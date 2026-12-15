@@ -62,10 +62,31 @@ These are the intended dependencies and integration targets for Minecraft 1.19.2
 | --- | --- | --- |
 | Amarite | [Modrinth — 1.6.5-public](https://modrinth.com/mod/amarite/version/1.6.5-public) | Quilt 1.19.2; requires Trinkets and the Lodestone JAR listed under Additional Files. |
 | Enchancement | [Modrinth — 1.19-19](https://modrinth.com/mod/enchancement/version/1.19-19) | Minecraft 1.19.2; see the version page for required libraries. |
-| Diansu Prime | [Diansu's corrected download thread on X](https://x.com/Diansu16/status/2127885212147171806) | Planned Invictus Engine integration. |
-| Elysium | [Same corrected download thread](https://x.com/Diansu16/status/2127885212147171806) | Related mod; integration scope not yet determined. |
+| Diansu Prime | [Diansu's corrected download thread on X](https://x.com/Diansu16/status/2127885212147171806) | `1.0.1+1.19.2`; planned Invictus Engine integration. |
+| Elysium | [Same corrected download thread](https://x.com/Diansu16/status/2127885212147171806) | `1.0.23+1.19.2`; related mod; integration scope not yet determined. |
 
-Diansu Prime and Elysium are distributed through the same creator thread, as identified by the project maintainer. Diansu's correction post dated December 2, 2026, links to `DIANSU INVICTUS FIXED.zip` on Google Drive and explains that the earlier upload was incorrect. Use the corrected post rather than the earlier upload. The archive contents, exact mod versions and in-game compatibility have not yet been independently verified. No third-party JARs are hosted in this repository.
+Diansu Prime and Elysium are distributed through the same [creator download thread](https://x.com/Diansu16/status/2127885212147171806). Diansu's correction post dated December 2, 2026, links to `DIANSU INVICTUS FIXED.zip` on Google Drive and explains that the earlier upload was incorrect.
+
+### Corrected Diansu archive — supplied file inventory
+
+The maintainer supplied the following eight JARs from the corrected archive. Their embedded mod metadata was inspected to identify the versions and loaders.
+
+| Mod | Version / packaged build | Loader |
+| --- | --- | --- |
+| Diansu Prime | `1.0.1+1.19.2` | Quilt |
+| Elysium | `1.0.23+1.19.2` | Quilt |
+| Enchancement | `1.19-19` | Fabric |
+| GeckoLib | `3.1.40` | Fabric |
+| LodestoneLib | `0.0.5+1.19.2` | Quilt |
+| MidnightLib | `1.0.0` (Quilt patch1 JAR) | Quilt |
+| Quilted Fabric API / QSL | QFAPI `4.0.0-beta.30`, QSL `3.0.0-beta.29`, Fabric API `0.76.0` | Quilt |
+| ToolTip Fix | `1.1.1-1.19` | Fabric |
+
+Diansu Prime and Elysium declare Quilt Loader, Quilted Fabric API and Minecraft dependencies. Enchancement explicitly requires ToolTip Fix and Fabric API. The supplied QFAPI build provides the Fabric API compatibility IDs and declares Quilt Loader 0.17.7 or newer and Java 17 or newer.
+
+Carpet and Amarite are not among these eight supplied files and must be obtained separately if needed. The inventory is a record of the supplied files, not a claim that all eight are required by CPvP Bridge or that the complete combination has passed runtime testing. Several libraries are also bundled internally by the mods; use the supplied set as the initial testing baseline rather than adding duplicate libraries indiscriminately.
+
+No third-party JARs are hosted in this repository.
 
 ## Builds
 
