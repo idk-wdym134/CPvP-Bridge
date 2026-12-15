@@ -23,6 +23,9 @@ public final class PresenceWorker {
     private Request sent,configuration;
     private volatile Outcome outcome=new Outcome(0,"Disabled",false);
     private long lastSend;
+    private Transport pendingClear;
+    private int clearRetries;
+    private String clearState="Disabled";
     public PresenceWorker(){this(AndroidBridge.isAndroid(),PresenceWorker::connect);}
     PresenceWorker(boolean android,Connector connector){
         this.android=android;this.connector=connector;
@@ -41,7 +44,7 @@ public final class PresenceWorker {
         Request old=desired.getAndSet(r);
         if(!sameConfig(old,r)){
             if(outcome.attempt()!=attempt||!outcome.failed()){
-                outcome=new Outcome(attempt,enabled?"Connecting...":"Disabled",false);
+                outcome=new Outcome(attempt,enabled?"Connecting...":old.enabled()?"Disabling (clear pending)":"Disabled",false);
             }
             try{exec.execute(this::stepSafely);}catch(RejectedExecutionException ignored){}
         }
@@ -62,12 +65,37 @@ public final class PresenceWorker {
         if(!next.equals(outcome.status()))LOG.info("[RPC] "+next);
         outcome=new Outcome(r.attempt(),next,failed);
     }
+    private void discardPending(){
+        if(pendingClear!=null)try{pendingClear.close();}catch(Exception ignored){}
+        pendingClear=null;clearRetries=0;
+    }
     private void closeTransport(boolean clear){
         if(transport!=null){
-            if(clear)try{transport.clear();}catch(Exception ignored){}
-            try{transport.close();}catch(Exception ignored){}
+            try{
+                if(clear){
+                    transport.clear();
+                    clearState=android?"Disabled (clear sent; Discord unverified)":"Disabled (clear sent)";
+                    LOG.info("[RPC] Clear request sent");
+                }
+            }catch(Exception e){
+                LOG.warning("[RPC] Clear request failed: "+e.getClass().getSimpleName());
+                clearState="Disabled (clear failed)";
+                if(android){discardPending();pendingClear=transport;clearRetries=2;clearState="Disabled (clear retry pending)";}
+            }finally{
+                if(transport!=pendingClear)try{transport.close();}catch(Exception ignored){}
+            }
         }
         transport=null;sent=null;lastSend=0;
+    }
+    private void retryClear(){
+        if(pendingClear==null)return;
+        try{
+            pendingClear.clear();clearState="Disabled (clear sent; Discord unverified)";
+            LOG.info("[RPC] Clear retry sent");discardPending();
+        }catch(Exception e){
+            LOG.warning("[RPC] Clear retry failed: "+e.getClass().getSimpleName());
+            if(--clearRetries<=0){discardPending();clearState="Disabled (clear failed; use Companion)";}
+        }
     }
     private void stepSafely(){
         Request r=desired.get();
@@ -80,12 +108,18 @@ public final class PresenceWorker {
         }
     }
     private void step(Request r)throws IOException{
-        if(!sameConfig(configuration,r)){
+        boolean changed=!sameConfig(configuration,r);
+        if(changed){
             closeTransport(true);configuration=r;
         }
-        if(!r.enabled()){report(r,"Disabled",false);return;}
+        if(!r.enabled()){
+            if(!changed)retryClear();
+            report(r,clearState,false);return;
+        }
         Outcome o=outcome;
-        if(o.attempt()==r.attempt()&&o.failed())return;
+        if(o.attempt()==r.attempt()&&o.failed()){retryClear();return;}
+        // Never let a queued clear erase a newly enabled activity.
+        discardPending();clearState="Disabled";
         if(!r.app().matches("[0-9]{15,20}"))throw new IOException("Set valid Discord application ID");
         if(r.value()==null){closeTransport(true);return;}
         if(transport==null)transport=connector.open(r.app(),r.key());
@@ -101,6 +135,6 @@ public final class PresenceWorker {
         try{exec.execute(()->closeTransport(true));}catch(RejectedExecutionException ignored){}
         exec.shutdown();
         // Bounded grace period only during game shutdown; watchdog covers abrupt death.
-        try{exec.awaitTermination(1200,TimeUnit.MILLISECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{exec.awaitTermination(2000,TimeUnit.MILLISECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
     }
 }

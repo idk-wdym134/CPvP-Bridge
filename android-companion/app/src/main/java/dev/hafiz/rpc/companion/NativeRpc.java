@@ -6,6 +6,6 @@ final class NativeRpc {
     static native void pump();
     static native void update(String app,byte[] details,byte[] state,long started);
     static native int result();
-    static native void clear();
+    static native void clearForApp(String app);
     static native void shutdown();
 }

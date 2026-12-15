@@ -40,7 +40,7 @@ public final class RichPresenceClient implements ClientModInitializer {
             rpc.then(ClientCommandManager.literal("control").executes(c->{openConfig=2;return 1;}));
             rpc.then(ClientCommandManager.literal("status").executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;}));
             rpc.then(ClientCommandManager.literal("on").executes(c->{setSessionEnabled(true);c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;}));
-            rpc.then(ClientCommandManager.literal("off").executes(c->{setSessionEnabled(false);c.getSource().sendFeedback(Text.literal("[RPC] Disabled for this session."));return 1;}));
+            rpc.then(ClientCommandManager.literal("off").executes(c->{setSessionEnabled(false);c.getSource().sendFeedback(Text.literal("[RPC] Disabling for this session; check /rpc status for clear result."));return 1;}));
             rpc.then(ClientCommandManager.literal("appid").then(ClientCommandManager.argument("id",StringArgumentType.word()).executes(c->{
                 String id=StringArgumentType.getString(c,"id");
                 if(!id.matches("[0-9]{15,22}")){c.getSource().sendFeedback(Text.literal("[RPC] Enter a valid public Discord application ID."));return 0;}

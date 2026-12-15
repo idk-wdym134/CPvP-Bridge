@@ -20,7 +20,10 @@ public final class BridgeService extends Service {
     private volatile ServerSocket listener;
     private volatile Socket activeSocket;
     private volatile long lastHeartbeat;
-    private boolean sdkReady,activityLive;
+    private boolean sdkReady,activityLive,stopping;
+    private String lastApp="";
+    private int clearGeneration;
+    static final String STOP_AND_CLEAR="dev.hafiz.rpc.STOP_AND_CLEAR";
     private BridgeProtocol.Message lastActivity;
     private long lastNativeUpdate;
     private NotificationManager notifications;
@@ -30,8 +33,8 @@ public final class BridgeService extends Service {
             if(!running.get())return;
             try{
                 NativeRpc.pump();
-                if(activityLive&&SystemClock.elapsedRealtime()-lastHeartbeat>35000){
-                    clearActivity();status("Waiting for Minecraft (activity cleared)");
+                if(activityLive&&SystemClock.elapsedRealtime()-lastHeartbeat>20000){
+                    clearActivity();status("Heartbeat expired; clear requested");
                 }
             }catch(Throwable e){Log.e(TAG,"SDK callback failure",e);stopSelf();return;}
             main.postDelayed(this,100);
@@ -44,12 +47,16 @@ public final class BridgeService extends Service {
         notifications.createNotificationChannel(new NotificationChannel("rpc","Minecraft Rich Presence",NotificationManager.IMPORTANCE_LOW));
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(running.get())return START_NOT_STICKY;
+        boolean stop=intent!=null&&STOP_AND_CLEAR.equals(intent.getAction());
+        if(running.get()){if(stop)gracefulStop();return START_NOT_STICKY;}
         startForeground(NOTIFICATION,notification("Starting Discord SDK"));
         try{
             NativeRpc.init();sdkReady=true;
             byte[] key=BridgeProtocol.key(MainActivity.pairingCode(this));
             running.set(true);main.post(pump);
+            lastApp=getSharedPreferences("rpc_cleanup",MODE_PRIVATE).getString("last_app","");
+            if(stop){gracefulStop();return START_NOT_STICKY;}
+            if(!lastApp.isEmpty()){clearActivity();status("Previous activity clear requested");}
             new Thread(()->serve(key),"minecraft-rpc-listener").start();
         }catch(Throwable e){Log.e(TAG,"SDK initialization failed",e);status("SDK initialization failed");stopSelf();}
         return START_NOT_STICKY;
@@ -86,23 +93,28 @@ public final class BridgeService extends Service {
                 finally{activeSocket=null;}
             }
         }catch(IOException e){
-            if(running.get())main.post(()->{status("Bridge port unavailable");stopSelf();});
+            if(running.get())main.post(()->{if(!stopping){status("Bridge port unavailable");stopSelf();}});
         }finally{listener=null;}
     }
     private static boolean same(BridgeProtocol.Message a,BridgeProtocol.Message b){
         return a!=null&&b!=null&&a.app.equals(b.app)&&a.details.equals(b.details)&&a.state.equals(b.state)&&a.started==b.started;
     }
     private void apply(BridgeProtocol.Message msg,CompletableFuture<Integer> done){
-        if(!running.get()||!sdkReady||done.isDone()){done.complete(4);return;}
+        if(!running.get()||stopping||!sdkReady||done.isDone()){done.complete(4);return;}
         try{
-            if(msg.clear){clearActivity();status("Activity cleared");done.complete(0);return;}
             try{Long.parseUnsignedLong(msg.app);}catch(NumberFormatException e){done.complete(3);return;}
+            if(msg.clear){
+                if(lastApp.isEmpty())rememberApp(msg.app);
+                clearActivity();status("Clear requested (Discord unverified)");done.complete(0);return;
+            }
             long now=SystemClock.elapsedRealtime();
             lastHeartbeat=now;
             if(activityLive&&same(lastActivity,msg)&&now-lastNativeUpdate<25000){
                 done.complete(0);return;
             }
             if(activityLive&&lastActivity!=null&&!lastActivity.app.equals(msg.app))clearActivity();
+            ++clearGeneration; // Cancel old delayed clear attempts before a new update.
+            rememberApp(msg.app);
             lastHeartbeat=now;
             NativeRpc.update(msg.app,msg.details.getBytes(StandardCharsets.UTF_8),msg.state.getBytes(StandardCharsets.UTF_8),msg.started);
             // Clear even on timeout or game kill, since SDK could have queued an update.
@@ -110,7 +122,7 @@ public final class BridgeService extends Service {
             long deadline=now+3300;
             main.post(new Runnable(){
                 @Override public void run(){
-                    if(!running.get()||done.isDone()){if(running.get())clearActivity();return;}
+                    if(!running.get()||stopping||done.isDone()){if(running.get()&&!stopping)clearActivity();done.complete(4);return;}
                     try{
                         int result=NativeRpc.result();
                         if(result==0&&SystemClock.elapsedRealtime()<deadline){main.postDelayed(this,100);return;}
@@ -126,16 +138,43 @@ public final class BridgeService extends Service {
             });
         }catch(Throwable e){Log.e(TAG,"Activity update failed",e);clearActivity();done.complete(1);}
     }
+    private void rememberApp(String app){
+        if(!app.equals(lastApp)){
+            lastApp=app;
+            getSharedPreferences("rpc_cleanup",MODE_PRIVATE).edit().putString("last_app",app).apply();
+        }
+    }
+    private void sendClear(String app){
+        if(!sdkReady||app.isEmpty())return;
+        try{NativeRpc.clearForApp(app);Log.i(TAG,"SDK clear requested; no remote acknowledgement API");}
+        catch(Throwable e){Log.w(TAG,"SDK clear call failed",e);}
+    }
     private void clearActivity(){
-        if(sdkReady&&activityLive)try{NativeRpc.clear();}catch(Throwable e){Log.w(TAG,"Clear failed",e);}
         activityLive=false;lastActivity=null;
+        int generation=++clearGeneration;
+        String app=lastApp;
+        sendClear(app);
+        // Bounded best-effort retry; the SDK does not return a clear acknowledgement.
+        for(long delay:new long[]{1000L,2500L})main.postDelayed(()->{
+            if(running.get()&&generation==clearGeneration)sendClear(app);
+        },delay);
+    }
+    private void gracefulStop(){
+        if(stopping)return;
+        stopping=true;
+        try{if(listener!=null)listener.close();}catch(IOException ignored){}
+        try{if(activeSocket!=null)activeSocket.close();}catch(IOException ignored){}
+        clearActivity();status("Stopping: clear requested");
+        // Keep the SDK and its callback pump alive while the clear is dispatched.
+        main.postDelayed(()->{if(running.get())stopSelf();},3500);
     }
     @Override public void onDestroy(){
         running.set(false);
         main.removeCallbacksAndMessages(null);
         try{if(listener!=null)listener.close();}catch(IOException ignored){}
         try{if(activeSocket!=null)activeSocket.close();}catch(IOException ignored){}
-        clearActivity();
+        ++clearGeneration;
+        if(!stopping&&activityLive)sendClear(lastApp);
         if(sdkReady)try{NativeRpc.shutdown();}catch(Throwable e){Log.w(TAG,"Shutdown failed",e);}
         sdkReady=false;stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }

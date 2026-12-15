@@ -42,8 +42,20 @@ extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_update(
     }catch(...){result=2;}
 }
 extern "C" JNIEXPORT jint JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_result(JNIEnv*,jclass){return result;}
-extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_clear(JNIEnv*,jclass){
-    ++generation;result=0;if(client)client->ClearRichPresence();
+extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_clearForApp(JNIEnv* env,jclass,jstring app){
+    ++generation;result=0;
+    if(!client||!app)return;
+    const char* ptr=env->GetStringUTFChars(app,nullptr);
+    if(!ptr)return;
+    std::string id(ptr);env->ReleaseStringUTFChars(app,ptr);
+    try{
+        uint64_t numeric=std::stoull(id);
+        if(application!=numeric){client->SetApplicationId(numeric);application=numeric;}
+        client->ClearRichPresence();
+    }catch(...){
+        jclass error=env->FindClass("java/lang/IllegalStateException");
+        if(error)env->ThrowNew(error,"SDK clear call failed");
+    }
 }
 extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_shutdown(JNIEnv*,jclass){
     ++generation;result=0;application=0;
