@@ -148,7 +148,7 @@ final class Training {
         message(p,name+" is not active.");return 0;
     }
     static int recall(ServerPlayerEntity p){
-        ServerWorld world=p.getServerWorld(); int count=0; Set<BlockPos> used=new HashSet<>();
+        ServerWorld world=(ServerWorld)p.getWorld(); int count=0; Set<BlockPos> used=new HashSet<>();
         for(var b:bots(p.getServer())){
             if(b.getWorld()!=world)continue;
             for(int radius=3;radius<=6;radius++){

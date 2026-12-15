@@ -78,7 +78,7 @@ final class TrainingMenu extends GenericContainerScreenHandler {
         put(26,Items.OAK_DOOR,"Close");
     }
     @Override public boolean canUse(PlayerEntity p){return p==owner&&Training.allowed(owner.getCommandSource());}
-    @Override public ItemStack quickMove(PlayerEntity player,int slot){return ItemStack.EMPTY;}
+    @Override public ItemStack transferSlot(PlayerEntity player,int slot){return ItemStack.EMPTY;}
     @Override public void onSlotClick(int slot,int button,SlotActionType action,PlayerEntity p){
         if(p!=owner||!canUse(p))return;
         // Ignore shift-clicks, swaps, dragging, clone, throw and inventory movement.
