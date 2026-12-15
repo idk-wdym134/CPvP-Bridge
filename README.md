@@ -26,7 +26,7 @@ AI is used as a development tool; the mod is not intended to require an AI servi
 | Diansu Prime Bridge | Support Invictus Engine abilities for training opponents. | Alpha 1 packaged; runtime validation pending |
 | Enchancement Bridge | Support modded enchantments and combat abilities. | Planned |
 | LiveBridge | Explore live training datapack updates without restarting Minecraft. | Planned (Alpha 4) |
-| Discord Presence Bridge | Optional Discord Rich Presence for training sessions. | Planned (Alpha 4) |
+| Rich Presence Hook | Optional session-data integration for a separate Minecraft Rich Presence mod. | Planned (Alpha 4) |
 
 ## Design goals
 
@@ -50,7 +50,7 @@ The following features are planned; they are not implemented or verified in Alph
 
 Later roadmap: smarter targeting, configurable loadouts and abilities, bot personalities, boss health bars, combat statistics and wave survival.
 
-## Alpha 4 roadmap — LiveBridge & Discord Rich Presence
+## Alpha 4 roadmap — LiveBridge & optional Rich Presence hook
 
 Planned features, not yet implemented or gameplay-tested. Stabilize Alpha 3 combat fixes before adding optional presence integration.
 
@@ -59,12 +59,15 @@ Planned features, not yet implemented or gameplay-tested. Stabilize Alpha 3 comb
 - Verify version compatibility and SHA-256, preserve a backup, require operator approval and stop active bots before reloading.
 - No restart for compatible datapack-only updates; Java mod updates still require a restart.
 
-### Discord Presence Bridge (optional)
-- Show current opponent or boss, difficulty, match mode (Solo, Team Battle, Boss Raid, All Bots vs Player, FFA), active bot count, Invictus Form status, kill/death statistics, elapsed play time and current datapack version.
-- Optional GitHub project button, subject to Discord platform support.
-- Add `/cpvp rpc on` and `/cpvp rpc off`; do not expose private server addresses or require Discord user tokens.
-- Target desktop and Android ARM64 (MJLauncher). Evaluate official Discord SDK/native integration or a companion app; Android support is experimental and not guaranteed by a Quilt JAR alone.
-- Update presence only on meaningful state changes, with rate limiting and safe cleanup on disconnect. Keep the module disabled by default and avoid continuous polling or impact on combat performance.
+### Standalone Minecraft Rich Presence — optional CPvP hook
+
+- Develop Rich Presence as a separate client-side project, not bundled into the CPvP Bridge JAR. Target Minecraft 1.19.2 (Quilt) and 26.3 (Fabric) with independent version-specific builds and a shared, Minecraft-independent presence core.
+- The standalone mod works without Carpet, CPvP Bridge, or Content SMP mods. Default presence includes game version, loader, menu/singleplayer/multiplayer activity and elapsed session time. Do not publish private server addresses by default.
+- For 1.19.2 only, detect CPvP Bridge at runtime and use an optional, versioned integration hook for opponent, difficulty, mode, active bot count, Invictus status, kill/death statistics and datapack version. Expose read-only session data; fall back gracefully to standard presence if the bridge or hook is absent. CPvP Bridge must also work without the Rich Presence mod.
+- Keep Discord communication, application ID, assets, settings and RPC commands in the standalone mod. Use optional GitHub project button subject to platform support. No Discord user tokens.
+- Share Android ARM64 (MJLauncher) and desktop transport logic where practical. Evaluate the official Discord Social SDK/native integration or a companion app. Android support remains experimental; verify on-device before claiming compatibility.
+- Rate-limit updates on meaningful state changes, keep RPC disabled by default, and clear presence on disconnect or exit. No blocking calls on the game thread.
+- Alpha 4 of CPvP Bridge contains only the optional data hook and LiveBridge work; standalone RPC development and builds are separate. This architecture is planned, not yet implemented or tested.
 
 ## Target environment
 
