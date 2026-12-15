@@ -11,6 +11,12 @@ CPvP Bridge is a modular integration mod for the **Carpet PvP Training** project
 
 **Early development — not ready for gameplay.** The features below are planned, not confirmed working. No playable build is available yet.
 
+## AI-assisted development
+
+CPvP Bridge is being developed with the assistance of AI (ChatGPT), including code generation, debugging, and documentation. AI-assisted code may contain bugs and must be tested in Minecraft before it is considered stable.
+
+AI is used as a development tool; the mod is not intended to require an AI service during gameplay.
+
 ## Planned integrations
 
 | Module | Purpose | Status |
