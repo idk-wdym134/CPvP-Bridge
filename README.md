@@ -45,6 +45,28 @@ AI is used as a development tool; the mod is not intended to require an AI servi
 
 Exact dependency versions and compatibility requirements will be documented after implementation and testing.
 
+## Mod dependencies & download links
+
+These are the intended dependencies and integration targets for Minecraft 1.19.2. This list is provisional until the first build is tested.
+
+### Core setup
+
+| Mod | Download | Notes |
+| --- | --- | --- |
+| Carpet | [Modrinth — 1.4.84](https://modrinth.com/mod/carpet/version/1.4.84) | Core fake-player integration target; Fabric build, Quilt compatibility to be tested. |
+| Quilted Fabric API / Quilt Standard Libraries | [Modrinth — 1.19.2 versions](https://modrinth.com/mod/qsl/versions?g=1.19.2) | Quilt libraries; select a version compatible with the installed mods. |
+
+### Optional mods and related content
+
+| Mod | Download / source | Notes |
+| --- | --- | --- |
+| Amarite | [Modrinth — 1.6.5-public](https://modrinth.com/mod/amarite/version/1.6.5-public) | Quilt 1.19.2; requires Trinkets and the Lodestone JAR listed under Additional Files. |
+| Enchancement | [Modrinth — 1.19-19](https://modrinth.com/mod/enchancement/version/1.19-19) | Minecraft 1.19.2; see the version page for required libraries. |
+| Diansu Prime | [@Diansu16 on X — post 1](https://x.com/Diansu16/status/2127875384075321821) | Planned integration; creator post supplied by the project owner. |
+| Elysium | [@Diansu16 on X — post 2](https://x.com/Diansu16/status/2127885212147171806) | Related mod; integration scope not yet determined. |
+
+The two X links are listed in the order supplied by the project owner. Their contents, individual mod mapping, download availability and exact versions have not yet been independently verified. Check the creator's posts for download instructions. No third-party JARs are hosted in this repository.
+
 ## Builds
 
 Source code, build instructions and the GitHub Actions workflow will be added as development progresses. Once available, development builds will be published through [GitHub Actions](../../actions) and stable versions through [Releases](../../releases).
