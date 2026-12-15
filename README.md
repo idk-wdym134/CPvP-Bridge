@@ -25,7 +25,8 @@ AI is used as a development tool; the mod is not intended to require an AI servi
 | Amarite Bridge | Support Amarite weapons and their special mechanics. | Alpha 1 packaged; runtime validation pending |
 | Diansu Prime Bridge | Support Invictus Engine abilities for training opponents. | Alpha 1 packaged; runtime validation pending |
 | Enchancement Bridge | Support modded enchantments and combat abilities. | Planned |
-| LiveBridge | Explore live training datapack updates without restarting Minecraft. | Planned |
+| LiveBridge | Explore live training datapack updates without restarting Minecraft. | Planned (Alpha 4) |
+| Discord Presence Bridge | Optional Discord Rich Presence for training sessions. | Planned (Alpha 4) |
 
 ## Design goals
 
@@ -47,7 +48,23 @@ The following features are planned; they are not implemented or verified in Alph
 - Support the compact **CPvP Void Training Arena** world (separate world save), with a 39 × 39 combat arena, hub, spectator area and arena reset functions.
 - Keep Android performance in mind, especially at a two-chunk render distance.
 
-Later roadmap: smarter targeting, configurable loadouts and abilities, bot personalities, boss health bars, combat statistics, wave survival and LiveBridge.
+Later roadmap: smarter targeting, configurable loadouts and abilities, bot personalities, boss health bars, combat statistics and wave survival.
+
+## Alpha 4 roadmap — LiveBridge & Discord Rich Presence
+
+Planned features, not yet implemented or gameplay-tested. Stabilize Alpha 3 combat fixes before adding optional presence integration.
+
+### LiveBridge
+- Check, apply, report status and roll back training datapack updates from the existing GitHub repository using `/cpvp update check|apply|status|rollback`.
+- Verify version compatibility and SHA-256, preserve a backup, require operator approval and stop active bots before reloading.
+- No restart for compatible datapack-only updates; Java mod updates still require a restart.
+
+### Discord Presence Bridge (optional)
+- Show current opponent or boss, difficulty, match mode (Solo, Team Battle, Boss Raid, All Bots vs Player, FFA), active bot count, Invictus Form status, kill/death statistics, elapsed play time and current datapack version.
+- Optional GitHub project button, subject to Discord platform support.
+- Add `/cpvp rpc on` and `/cpvp rpc off`; do not expose private server addresses or require Discord user tokens.
+- Target desktop and Android ARM64 (MJLauncher). Evaluate official Discord SDK/native integration or a companion app; Android support is experimental and not guaranteed by a Quilt JAR alone.
+- Update presence only on meaningful state changes, with rate limiting and safe cleanup on disconnect. Keep the module disabled by default and avoid continuous polling or impact on combat performance.
 
 ## Target environment
 
