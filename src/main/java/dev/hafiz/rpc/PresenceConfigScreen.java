@@ -14,6 +14,7 @@ import java.util.function.BiPredicate;
 /** Vanilla widgets only: no extra GUI libraries, no network I/O while editing. */
 final class PresenceConfigScreen extends Screen {
     private static final String[] MODES = {"Menu", "Singleplayer", "Multiplayer"};
+    private final Screen parent;
     private final Profile[] draft;
     private final BiPredicate<Profile[],Boolean> apply;
     private boolean timer;
@@ -22,8 +23,9 @@ final class PresenceConfigScreen extends Screen {
     private ButtonWidget[] tabs;
     private String error = "";
 
-    PresenceConfigScreen(Settings settings, int initialProfile, BiPredicate<Profile[],Boolean> apply) {
+    PresenceConfigScreen(Screen parent, Settings settings, int initialProfile, BiPredicate<Profile[],Boolean> apply) {
         super(Text.literal("Rich Presence Editor"));
+        this.parent=parent;
         this.draft = new Profile[]{settings.menu.copy(), settings.singleplayer.copy(), settings.multiplayer.copy()};
         this.selected = initialProfile;
         this.timer = settings.showTimer;
@@ -67,6 +69,7 @@ final class PresenceConfigScreen extends Screen {
         for(int i=0;i<tabs.length;i++)tabs[i].active=i!=selected;
     }
     @Override public void tick(){details.tick();state.tick();}
+    @Override public void close(){if(client!=null)client.setScreen(parent);}
     @Override public boolean shouldPause(){return false;}
     @Override public void render(MatrixStack matrices,int mouseX,int mouseY,float delta){
         renderBackground(matrices);

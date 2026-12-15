@@ -1,6 +1,14 @@
-# Minecraft Rich Presence — 1.19.2 Alpha 3
+# Minecraft Rich Presence — 1.19.2 Alpha 3.1
 
 Standalone client-side mod for Minecraft 1.19.2, Quilt Loader 0.29.1+, QFAPI 4.0.0-beta.30 / Fabric API compatibility, Java 17+. No Carpet or CPvP dependency. This branch is independent of CPvP Bridge. Alpha 2 retains the Linux/macOS desktop IPC path and adds an experimental Android ARM64 companion transport.
+
+## Alpha 3.1: auto-start and manual fallback
+
+- After client startup, attempt RPC once using the saved application ID and existing pairing code. No periodic reconnect loop on failure. The worker latches a failure, reports OFF and requires explicit enable via Mod Menu, /rpc on or /rpc reconnect.
+- Optional Mod Menu 4.2.0-beta.2 integration: Mods > Minecraft Rich Presence > Configure. Enable/stop the current session, toggle Auto-start next launch (saved separately; defaults ON), edit the original per-profile presence screen, and view live status. Mod Menu is not mandatory: /rpc control opens the same screen in-game and /rpc config still opens the profile editor.
+- /rpc off disables RPC for the current session. Turn Auto-start OFF in the control screen to prevent future launch attempts. Old saved enabled values are intentionally ignored; pairing, app ID and templates are preserved.
+- Disable sends a best-effort clear on the worker promptly. Game shutdown allows up to 1.2 seconds for worker cleanup. Existing Android companion heartbeat is retained. Companion Alpha 2 APK is unchanged; its stale-presence/Stop Bridge behavior still needs device verification and a separate companion fix.
+- The new JAR and Mod Menu configuration screen need CI and runtime validation on 1.19.2 Quilt Loader 0.29.1 / MJLauncher.
 
 ## Alpha 3: custom presence editor
 
@@ -15,15 +23,15 @@ Standalone client-side mod for Minecraft 1.19.2, Quilt Loader 0.29.1+, QFAPI 4.0
 
 - Detect Android/OpenJDK launchers including MJLauncher and MojoLauncher; use a local Android companion instead of desktop Unix sockets.
 - Authenticated loopback protocol (127.0.0.1:42719), random per-install 128-bit pairing key, HMAC-SHA256 challenge and authenticated replies, bounded messages and timeouts. No LAN listener, no Discord account tokens, no remote server.
-- One Minecraft background worker; 10-second Android heartbeat, retry after 30 seconds, companion refresh of unchanged activity after 25 seconds, and 35-second inactivity clear for abrupt game exit. Timings are best-effort under Android scheduling.
+- One Minecraft background worker; 10-second Android heartbeat (Alpha 3.1 replaces the old 30-second retry with manual enable), companion refresh of unchanged activity after 25 seconds, and 35-second inactivity clear for abrupt game exit. Timings are best-effort under Android scheduling.
 - Report connected only after the companion receives an SDK success callback. This does not prove presence is visible to other users. /rpc on no longer immediately shows stale Disabled status; log transitions for diagnostics.
-- Commands: /rpc appid ID, /rpc pair CODE, /rpc on, /rpc off, /rpc status, /rpc reconnect, /rpc unpair. Disabled by default. Existing config is migrated. Public Application ID default is 1582398046057140328.
+- Commands: /rpc appid ID, /rpc pair CODE, /rpc on, /rpc off, /rpc status, /rpc reconnect, /rpc unpair. Alpha 3.1 auto-start is enabled by default; manual fallback on failure. Existing config is migrated. Public Application ID default is 1582398046057140328.
 
 ## Minecraft mod build
 
-GitHub Actions builds/tests the mod on pushes to this branch; download the artifact Minecraft-RichPresence-1.19.2-alpha3. Or use Java 17 and Gradle 8.6: gradle --no-daemon build. Output: build/libs/Minecraft-RichPresence-1.19.2-0.1.0-alpha.3.jar.
+GitHub Actions builds/tests the mod on pushes to this branch; download the artifact Minecraft-RichPresence-1.19.2-alpha3.1. Or use Java 17 and Gradle 8.6: gradle --no-daemon build. Output: build/libs/Minecraft-RichPresence-1.19.2-0.1.0-alpha.3.1.jar.
 
-Replace the Alpha 2 JAR in mods. Do not install both. Keep Companion Alpha 2. Keep existing config/hafiz-rich-presence.json. Use /rpc off to disable. Desktop users do not need the companion. Windows IPC remains unsupported.
+Replace the Alpha 2 or Alpha 3 JAR in mods. Do not install both. Keep Companion Alpha 2. Keep existing config/hafiz-rich-presence.json. Use /rpc off to disable. Desktop users do not need the companion. Windows IPC remains unsupported.
 
 ## Android companion (source; requires official SDK)
 
@@ -32,8 +40,8 @@ The SDK's unauthenticated Rich Presence RPC works with a signed-in Discord Andro
 1. Download the C++ Discord Social SDK 1.10 or newer from the official Discord developer portal. Extract the Android AAR named discord_partner_sdk.aar and place it at android-companion/app/libs/discord_partner_sdk.aar locally. Do not commit the AAR or credentials to GitHub.
 2. Open android-companion in Android Studio with JDK 17, Gradle 8.7, Android SDK 35, NDK 27.0.12077973 and CMake 3.22.1. Build :app:assembleDebug. The APK is android-companion/app/build/outputs/apk/debug/app-debug.apk. ARM64 only. The regular Minecraft CI does not build this APK because the SDK is not bundled.
 3. Install the APK on the Android device. Install/open Discord, sign in, enable activity sharing and avoid invisible status. Open Minecraft RPC Companion, allow notifications if requested, press Start bridge and copy its local pairing code.
-4. Launch MJLauncher/MojoLauncher with Alpha 3 and enter a world. Run /rpc pair CODE, /rpc on, then /rpc status. Default Application ID may be changed with /rpc appid ID. Do not share the pairing code or upload the config.
-5. Check the companion notification and Discord profile from another account/device. Stop bridge or /rpc off when finished. If the phone kills the game, heartbeat expiry is intended to clear activity. If the companion is killed, reopen it, start bridge and /rpc reconnect. Android battery management may interfere.
+4. Launch MJLauncher/MojoLauncher with Alpha 3.1 and enter a world. Run /rpc pair CODE, /rpc on, then /rpc status. Default Application ID may be changed with /rpc appid ID. Do not share the pairing code or upload the config.
+5. Check the companion notification and Discord profile from another account/device. Stop bridge or /rpc off when finished. If the phone kills the game, heartbeat expiry is intended to clear activity. If the companion is killed, reopen it, start bridge and enable in Mod Menu or use /rpc reconnect. Android battery management may interfere.
 
 The companion is experimental: SDK AAR and phone runtime must be tested. Minecraft CI passing is not evidence of a working APK or visible Discord status. No claim of successful Android SDK integration until the native build and device test pass. The Android foreground service adds a process and official SDK memory usage; benchmark before claiming low overhead. SDK docs:
 - https://discord.com/developers/docs/social-sdk/release_notes.html

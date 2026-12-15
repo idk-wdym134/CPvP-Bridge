@@ -10,7 +10,8 @@ import java.util.logging.Logger;
 final class Settings {
     private static final Path PATH=FabricLoader.getInstance().getConfigDir().resolve("hafiz-rich-presence.json");
     private static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
-    boolean enabled=false;
+    transient boolean enabled=false; // Runtime only; startup policy is saved separately.
+    boolean autoStart=true;
     String applicationId="1582398046057140328";
     boolean cpvpHook=true;
     String bridgeKey="";
@@ -32,7 +33,7 @@ final class Settings {
                     s.multiplayer=s.multiplayer==null?new Profile():s.multiplayer.copy();
                     return s;
                 }
-            }catch(Exception e){Logger.getLogger("Minecraft Rich Presence").warning("Invalid RPC config; using disabled defaults.");}
+            }catch(Exception e){Logger.getLogger("Minecraft Rich Presence").warning("Invalid RPC config; using safe defaults (pairing must be configured).");}
             return new Settings();
         }
         Settings s=new Settings();try{s.save();}catch(IOException ignored){}return s;

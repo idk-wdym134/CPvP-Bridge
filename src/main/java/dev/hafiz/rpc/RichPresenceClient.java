@@ -9,32 +9,38 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Map;
 
 public final class RichPresenceClient implements ClientModInitializer {
+    private static RichPresenceClient instance;
+    static RichPresenceClient instance(){return instance;}
     private Settings settings;
+    private long attempt;
     private PresenceWorker worker;
     private long started;
     private boolean inWorld;
     private int ticks;
-    private boolean openConfig;
+    private int openConfig;
     @Override public void onInitializeClient(){
-        settings=Settings.load();worker=new PresenceWorker();started=now();
+        settings=Settings.load();worker=new PresenceWorker();started=now();instance=this;
+        ClientLifecycleEvents.CLIENT_STARTED.register(client->setSessionEnabled(settings.autoStart));
         ClientTickEvents.END_CLIENT_TICK.register(c->{
-            if(openConfig){openConfig=false;c.setScreen(new PresenceConfigScreen(settings,profileIndex(c),this::applyProfiles));}
+            if(openConfig!=0){int mode=openConfig;openConfig=0;c.setScreen(mode==1?editor(c.currentScreen):control(c.currentScreen));}
             if(++ticks>=40){ticks=0;refresh(c);}
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(c->worker.stop());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher,access)->{
             var rpc=ClientCommandManager.literal("rpc");
             rpc.executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;});
-            rpc.then(ClientCommandManager.literal("config").executes(c->{openConfig=true;return 1;}));
+            rpc.then(ClientCommandManager.literal("config").executes(c->{openConfig=1;return 1;}));
+            rpc.then(ClientCommandManager.literal("control").executes(c->{openConfig=2;return 1;}));
             rpc.then(ClientCommandManager.literal("status").executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;}));
-            rpc.then(ClientCommandManager.literal("on").executes(c->{settings.enabled=true;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Enabled"+(ok?"":" (config save failed)")+". "+worker.status()));return 1;}));
-            rpc.then(ClientCommandManager.literal("off").executes(c->{settings.enabled=false;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Disabled"+(ok?"":" (config save failed)")+"."));return 1;}));
+            rpc.then(ClientCommandManager.literal("on").executes(c->{setSessionEnabled(true);c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;}));
+            rpc.then(ClientCommandManager.literal("off").executes(c->{setSessionEnabled(false);c.getSource().sendFeedback(Text.literal("[RPC] Disabled for this session."));return 1;}));
             rpc.then(ClientCommandManager.literal("appid").then(ClientCommandManager.argument("id",StringArgumentType.word()).executes(c->{
                 String id=StringArgumentType.getString(c,"id");
                 if(!id.matches("[0-9]{15,22}")){c.getSource().sendFeedback(Text.literal("[RPC] Enter a valid public Discord application ID."));return 0;}
@@ -52,16 +58,34 @@ public final class RichPresenceClient implements ClientModInitializer {
                 return 1;
             })));
             rpc.then(ClientCommandManager.literal("unpair").executes(c->{
-                settings.enabled=false;settings.bridgeKey="";boolean ok=save();refresh(MinecraftClient.getInstance());
+                setSessionEnabled(false);settings.bridgeKey="";boolean ok=save();refresh(MinecraftClient.getInstance());
                 c.getSource().sendFeedback(Text.literal("[RPC] Disabled and unpaired"+(ok?"":" (config save failed)")+"."));return 1;
             }));
             rpc.then(ClientCommandManager.literal("reconnect").executes(c->{
-                worker.reconnect();c.getSource().sendFeedback(Text.literal("[RPC] Reconnect requested. Check /rpc status."));return 1;
+                setSessionEnabled(true);c.getSource().sendFeedback(Text.literal("[RPC] Manual retry requested. Check /rpc status."));return 1;
             }));
             dispatcher.register(rpc);
         });
+    }
+    boolean rpcEnabled(){return settings.enabled&&!worker.failed();}
+    String rpcStatus(){return worker.status();}
+    boolean autoStart(){return settings.autoStart;}
+    boolean setAutoStart(boolean value){
+        boolean previous=settings.autoStart;
+        settings.autoStart=value;
+        if(save())return true;
+        settings.autoStart=previous;return false;
+    }
+    void setSessionEnabled(boolean enabled){
+        attempt++;
+        settings.enabled=enabled;
+        if(enabled)started=now();
         refresh(MinecraftClient.getInstance());
     }
+    Screen editor(Screen parent){
+        return new PresenceConfigScreen(parent,settings,profileIndex(MinecraftClient.getInstance()),this::applyProfiles);
+    }
+    Screen control(Screen parent){return new RpcControlScreen(parent,this);}
     private boolean save(){try{settings.save();return true;}catch(IOException e){return false;}}
     private boolean applyProfiles(PresenceTemplates.Profile[] draft,Boolean timer){
         var menu=settings.menu;var single=settings.singleplayer;var multi=settings.multiplayer;
@@ -80,7 +104,7 @@ public final class RichPresenceClient implements ClientModInitializer {
     private void refresh(MinecraftClient c){
         boolean playing=c.world!=null&&c.player!=null;
         if(playing!=inWorld){inWorld=playing;started=now();}
-        if(!settings.enabled){worker.request(settings.applicationId,settings.bridgeKey,null,false);return;}
+        if(!settings.enabled){worker.request(settings.applicationId,settings.bridgeKey,null,false,attempt);return;}
         String details=playing?(c.isInSingleplayer()?"Playing Singleplayer":"Playing Multiplayer"):"In Main Menu";
         String state="Minecraft 1.19.2 | Quilt";
         String dimensionName="Menu";
@@ -106,6 +130,6 @@ public final class RichPresenceClient implements ClientModInitializer {
             "dimension",dimensionName,"mode",profile==0?"Menu":profile==1?"Singleplayer":"Multiplayer",
             "player",player,"server",server);
         worker.request(settings.applicationId,settings.bridgeKey,
-            PresenceTemplates.create(settings.profile(profile),values,settings.showTimer,started),true);
+            PresenceTemplates.create(settings.profile(profile),values,settings.showTimer,started),true,attempt);
     }
 }
