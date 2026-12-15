@@ -2,6 +2,7 @@ package dev.hafiz.rpc;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.hafiz.rpc.core.*;
+import dev.hafiz.rpc.wire.BridgeProtocol;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -27,7 +28,7 @@ public final class RichPresenceClient implements ClientModInitializer {
             var rpc=ClientCommandManager.literal("rpc");
             rpc.executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;});
             rpc.then(ClientCommandManager.literal("status").executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;}));
-            rpc.then(ClientCommandManager.literal("on").executes(c->{settings.enabled=true;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Enabled for this session"+(ok?"":" (config save failed)")+". "+worker.status()));return 1;}));
+            rpc.then(ClientCommandManager.literal("on").executes(c->{settings.enabled=true;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Enabled"+(ok?"":" (config save failed)")+". "+worker.status()));return 1;}));
             rpc.then(ClientCommandManager.literal("off").executes(c->{settings.enabled=false;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Disabled"+(ok?"":" (config save failed)")+"."));return 1;}));
             rpc.then(ClientCommandManager.literal("appid").then(ClientCommandManager.argument("id",StringArgumentType.word()).executes(c->{
                 String id=StringArgumentType.getString(c,"id");
@@ -35,6 +36,23 @@ public final class RichPresenceClient implements ClientModInitializer {
                 settings.applicationId=id;boolean ok=save();refresh(MinecraftClient.getInstance());
                 c.getSource().sendFeedback(Text.literal("[RPC] Application ID set"+(ok?"":" (config save failed)")+"."));return 1;
             })));
+            rpc.then(ClientCommandManager.literal("pair").then(ClientCommandManager.argument("code",StringArgumentType.word()).executes(c->{
+                String code=StringArgumentType.getString(c,"code");
+                try{BridgeProtocol.key(code);}catch(IllegalArgumentException e){
+                    c.getSource().sendFeedback(Text.literal("[RPC] Enter the 32-character pairing code from the Android companion."));return 0;
+                }
+                settings.bridgeKey=code.toLowerCase(java.util.Locale.ROOT);
+                boolean ok=save();refresh(MinecraftClient.getInstance());
+                c.getSource().sendFeedback(Text.literal("[RPC] Android companion paired"+(ok?"":" (config save failed)")+". Use /rpc on, then /rpc status."));
+                return 1;
+            })));
+            rpc.then(ClientCommandManager.literal("unpair").executes(c->{
+                settings.enabled=false;settings.bridgeKey="";boolean ok=save();refresh(MinecraftClient.getInstance());
+                c.getSource().sendFeedback(Text.literal("[RPC] Disabled and unpaired"+(ok?"":" (config save failed)")+"."));return 1;
+            }));
+            rpc.then(ClientCommandManager.literal("reconnect").executes(c->{
+                worker.reconnect();c.getSource().sendFeedback(Text.literal("[RPC] Reconnect requested. Check /rpc status."));return 1;
+            }));
             dispatcher.register(rpc);
         });
         refresh(MinecraftClient.getInstance());
@@ -44,7 +62,7 @@ public final class RichPresenceClient implements ClientModInitializer {
     private void refresh(MinecraftClient c){
         boolean playing=c.world!=null&&c.player!=null;
         if(playing!=inWorld){inWorld=playing;started=now();}
-        if(!settings.enabled){worker.request(settings.applicationId,null,false);return;}
+        if(!settings.enabled){worker.request(settings.applicationId,settings.bridgeKey,null,false);return;}
         String details=playing?(c.isInSingleplayer()?"Playing Singleplayer":"Playing Multiplayer"):"In Main Menu";
         String state="Minecraft 1.19.2 | Quilt";
         if(playing){
@@ -61,6 +79,6 @@ public final class RichPresenceClient implements ClientModInitializer {
                 state=CpvpHook.field(m,"state",state);
             }
         }
-        worker.request(settings.applicationId,new Presence(details,state,started),true);
+        worker.request(settings.applicationId,settings.bridgeKey,new Presence(details,state,started),true);
     }
 }

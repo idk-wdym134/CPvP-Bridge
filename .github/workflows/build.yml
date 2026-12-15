@@ -21,6 +21,6 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: Minecraft-RichPresence-1.19.2-alpha1
-          path: build/libs/Minecraft-RichPresence-1.19.2-0.1.0-alpha.1.jar
+          name: Minecraft-RichPresence-1.19.2-alpha2
+          path: build/libs/Minecraft-RichPresence-1.19.2-0.1.0-alpha.2.jar
           if-no-files-found: error

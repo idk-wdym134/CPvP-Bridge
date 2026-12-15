@@ -19,12 +19,7 @@ public final class DesktopIpc implements Transport {
 
     public static boolean supported() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String vm = System.getProperty("java.vm.name", "").toLowerCase(Locale.ROOT);
-        String home = System.getProperty("java.home", "");
-        boolean android = System.getenv("ANDROID_ROOT") != null
-            || System.getenv("ANDROID_DATA") != null || vm.contains("dalvik")
-            || vm.contains("art ") || home.startsWith("/data/");
-        return !android && (os.contains("linux") || os.contains("mac"));
+        return !AndroidBridge.isAndroid() && (os.contains("linux") || os.contains("mac"));
     }
     public static DesktopIpc connect(String applicationId) throws IOException {
         if (!supported()) throw new IOException("Native RPC transport unavailable on this platform");

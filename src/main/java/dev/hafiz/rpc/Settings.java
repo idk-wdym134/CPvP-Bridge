@@ -12,12 +12,14 @@ final class Settings {
     boolean enabled=false;
     String applicationId="1582398046057140328";
     boolean cpvpHook=true;
+    String bridgeKey="";
     static Settings load(){
         if(Files.isRegularFile(PATH)){
             try{
                 Settings s=GSON.fromJson(Files.readString(PATH),Settings.class);
                 if(s!=null){
                     if(s.applicationId==null)s.applicationId="";
+                    if(s.bridgeKey==null)s.bridgeKey="";
                     return s;
                 }
             }catch(Exception e){Logger.getLogger("Minecraft Rich Presence").warning("Invalid RPC config; using disabled defaults.");}

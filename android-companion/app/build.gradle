@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+def sdkAar = file('libs/discord_partner_sdk.aar')
+if (!sdkAar.exists()) throw new GradleException('Place the official Discord Social SDK 1.10+ Android AAR in app/libs/discord_partner_sdk.aar')
+android {
+    namespace 'dev.hafiz.rpc.companion'
+    compileSdk 35
+    ndkVersion '27.0.12077973'
+    defaultConfig {
+        applicationId 'dev.hafiz.rpc.companion'
+        minSdk 26
+        targetSdk 34
+        versionCode 2
+        versionName '0.1.0-alpha.2'
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild { cmake { cppFlags '-std=c++20'; arguments '-DANDROID_STL=c++_shared' } }
+    }
+    buildFeatures { prefab true }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
+    sourceSets { main.java.srcDirs += '../../shared/src/main/java' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation files(sdkAar)
+    implementation 'androidx.browser:browser:1.8.0'
+}

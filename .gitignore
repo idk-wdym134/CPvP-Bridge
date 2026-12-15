@@ -3,3 +3,10 @@ build/
 run/
 .idea/
 *.iml
+
+# Discord SDK is obtained from Discord; never commit binaries or local secrets.
+android-companion/app/libs/*.aar
+android-companion/.gradle/
+android-companion/**/build/
+android-companion/**/.cxx/
+android-companion/local.properties

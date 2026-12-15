@@ -1,34 +1,40 @@
-# Minecraft Rich Presence — 1.19.2 Alpha 1
+# Minecraft Rich Presence — 1.19.2 Alpha 2
 
-Standalone client-side Rich Presence experiment for Minecraft 1.19.2 Quilt, Java 17, Quilt Loader 0.29.1+ and QFAPI 4.0.0-beta.30 / Fabric API compatibility. This branch is independent of the CPvP Bridge build. No Carpet or Content SMP dependencies. Minecraft 26.3 is a later separate branch/build.
+Standalone client-side mod for Minecraft 1.19.2, Quilt Loader 0.29.1+, QFAPI 4.0.0-beta.30 / Fabric API compatibility, Java 17+. No Carpet or CPvP dependency. This branch is independent of CPvP Bridge. Alpha 2 retains the Linux/macOS desktop IPC path and adds an experimental Android ARM64 companion transport.
 
-## First implementation
+## Alpha 2 changes
 
-- Main menu, singleplayer/multiplayer and vanilla dimension state, with session timestamps.
-- Disabled by default. No server address, username, world name, credentials or Discord user tokens sent by the vanilla adapter.
-- Shared pure Java presence model and transport abstraction; a single background worker sends changed state at most every five seconds and retries on failure after 30 seconds.
-- Experimental local Discord IPC transport on Linux/macOS desktop only. No Android or Windows transport in this alpha; on unsupported platforms the status command reports that limitation.
-- Optional read-only CPvP hook consumer. Provider must be implemented separately in CPvP Bridge Alpha 4. Falls back to vanilla presence if unavailable.
+- Detect Android/OpenJDK launchers including MJLauncher and MojoLauncher; use a local Android companion instead of desktop Unix sockets.
+- Authenticated loopback protocol (127.0.0.1:42719), random per-install 128-bit pairing key, HMAC-SHA256 challenge and authenticated replies, bounded messages and timeouts. No LAN listener, no Discord account tokens, no remote server.
+- One Minecraft background worker; 10-second Android heartbeat, retry after 30 seconds, companion refresh of unchanged activity after 25 seconds, and 35-second inactivity clear for abrupt game exit. Timings are best-effort under Android scheduling.
+- Report connected only after the companion receives an SDK success callback. This does not prove presence is visible to other users. /rpc on no longer immediately shows stale Disabled status; log transitions for diagnostics.
+- Commands: /rpc appid ID, /rpc pair CODE, /rpc on, /rpc off, /rpc status, /rpc reconnect, /rpc unpair. Disabled by default. Existing config is migrated. Public Application ID default is 1582398046057140328.
 
-## Build and test
+## Minecraft mod build
 
-Use Actions on this branch or Java 17 + Gradle 8.6: gradle --no-daemon build. The artifact is Minecraft-RichPresence-1.19.2-alpha1. Initial CI/gameplay results must be checked before calling this stable.
+GitHub Actions builds/tests the mod on pushes to this branch; download the artifact Minecraft-RichPresence-1.19.2-alpha2. Or use Java 17 and Gradle 8.6: gradle --no-daemon build. Output: build/libs/Minecraft-RichPresence-1.19.2-0.1.0-alpha.2.jar.
 
-Create a Discord application at https://discord.com/developers/applications and use its public Application ID (not a secret or user token). Install the standalone JAR and QFAPI. Configure config/hafiz-rich-presence.json: applicationId, enabled, cpvpHook. Default is disabled. In a world, use /rpc appid ID, /rpc on, /rpc off and /rpc status. A supported desktop with Discord running and activity sharing enabled is required to see the presence. The name displayed comes from the Discord application.
+Replace the Alpha 1 JAR in mods. Do not install both. Keep existing config/hafiz-rich-presence.json. Use /rpc off to disable. Desktop users do not need the companion. Windows IPC remains unsupported.
 
-## Android roadmap (priority after the foundation)
+## Android companion (source; requires official SDK)
 
-Discord Social SDK 1.10+ supports RPC on signed-in Android Discord clients. MJLauncher uses a separate Java runtime; an ordinary desktop IPC mod is insufficient. Evaluate the official SDK's Android AAR/native runtime, Java/JNI integration or an explicit companion APK using Android application context. No SDK binaries bundled, no Android integration yet, and no APK requested. The public Application ID and on-device testing are needed before claiming Android support. See https://discord.com/developers/docs/social-sdk/release_notes.html and https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence .
+The SDK's unauthenticated Rich Presence RPC works with a signed-in Discord Android client starting with Discord Social SDK 1.10. The companion is a separate Android application with a user-started foreground service and a JNI wrapper around the official SDK. Its source is in android-companion/. It is not a launcher modification and does not access a Discord user token.
 
-## CPvP optional hook contract v1
+1. Download the C++ Discord Social SDK 1.10 or newer from the official Discord developer portal. Extract the Android AAR named discord_partner_sdk.aar and place it at android-companion/app/libs/discord_partner_sdk.aar locally. Do not commit the AAR or credentials to GitHub.
+2. Open android-companion in Android Studio with JDK 17, Gradle 8.7, Android SDK 35, NDK 27.0.12077973 and CMake 3.22.1. Build :app:assembleDebug. The APK is android-companion/app/build/outputs/apk/debug/app-debug.apk. ARM64 only. The regular Minecraft CI does not build this APK because the SDK is not bundled.
+3. Install the APK on the Android device. Install/open Discord, sign in, enable activity sharing and avoid invisible status. Open Minecraft RPC Companion, allow notifications if requested, press Start bridge and copy its local pairing code.
+4. Launch MJLauncher/MojoLauncher with Alpha 2 and enter a world. Run /rpc pair CODE, /rpc on, then /rpc status. Default Application ID may be changed with /rpc appid ID. Do not share the pairing code or upload the config.
+5. Check the companion notification and Discord profile from another account/device. Stop bridge or /rpc off when finished. If the phone kills the game, heartbeat expiry is intended to clear activity. If the companion is killed, reopen it, start bridge and /rpc reconnect. Android battery management may interfere.
 
-CPvP Bridge can expose public class dev.hafiz.cpvp.PresenceHook, public static final int API_VERSION = 1 and public static Map<String,String> snapshot() on the client thread. Return only explicitly shareable details/state (e.g. Fighting Diansu / Hard mode); no private coordinates or addresses. The hook must be inexpensive, read-only and return an empty map outside combat. No reverse dependency on RPC. The standalone consumer is present; the provider and combat-specific fields are not implemented yet.
+The companion is experimental: SDK AAR and phone runtime must be tested. Minecraft CI passing is not evidence of a working APK or visible Discord status. No claim of successful Android SDK integration until the native build and device test pass. The Android foreground service adds a process and official SDK memory usage; benchmark before claiming low overhead. SDK docs:
+- https://discord.com/developers/docs/social-sdk/release_notes.html
+- https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence
+- https://docs.discord.com/developers/discord-social-sdk/development-guides/account-linking-on-mobile
 
-## Next milestones
+## Optional CPvP hook
 
-1. Validate 1.19.2 compilation and desktop transport with Discord.
-2. Implement and test Android ARM64 RPC on MJLauncher; Windows transport may follow.
-3. Integrate CPvP provider, mode, difficulty, opponents, Invictus status and optional assets/buttons.
-4. Port to Minecraft 26.3 Fabric using the common core.
+Existing read-only contract unchanged: dev.hafiz.cpvp.PresenceHook, public static final int API_VERSION=1, public static Map<String,String> snapshot() on the client thread. No dependency on CPvP Bridge; vanilla state is used if absent. Provider needs separate CPvP work. No private coordinates, username, server address or world name in vanilla activity. Do not include any secrets in hook text.
 
-All features are experimental. No third-party JARs or Discord SDK are included.
+## Verification
+
+CI compiles the 1.19.2 mod and runs the presence/protocol tests. Android APK compilation, SDK callback behavior, Discord display, ColorOS lifecycle, force-close cleanup, and RAM impact require the real SDK and device test. No Android binary or SDK has been committed.
