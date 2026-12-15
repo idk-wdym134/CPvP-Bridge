@@ -10,7 +10,7 @@ final class Settings {
     private static final Path PATH=FabricLoader.getInstance().getConfigDir().resolve("hafiz-rich-presence.json");
     private static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
     boolean enabled=false;
-    String applicationId="";
+    String applicationId="1582398046057140328";
     boolean cpvpHook=true;
     static Settings load(){
         if(Files.isRegularFile(PATH)){
