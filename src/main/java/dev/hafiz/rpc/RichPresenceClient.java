@@ -20,13 +20,18 @@ public final class RichPresenceClient implements ClientModInitializer {
     private long started;
     private boolean inWorld;
     private int ticks;
+    private boolean openConfig;
     @Override public void onInitializeClient(){
         settings=Settings.load();worker=new PresenceWorker();started=now();
-        ClientTickEvents.END_CLIENT_TICK.register(c->{if(++ticks>=40){ticks=0;refresh(c);}});
+        ClientTickEvents.END_CLIENT_TICK.register(c->{
+            if(openConfig){openConfig=false;c.setScreen(new PresenceConfigScreen(settings,profileIndex(c),this::applyProfiles));}
+            if(++ticks>=40){ticks=0;refresh(c);}
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(c->worker.stop());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher,access)->{
             var rpc=ClientCommandManager.literal("rpc");
             rpc.executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;});
+            rpc.then(ClientCommandManager.literal("config").executes(c->{openConfig=true;return 1;}));
             rpc.then(ClientCommandManager.literal("status").executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;}));
             rpc.then(ClientCommandManager.literal("on").executes(c->{settings.enabled=true;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Enabled"+(ok?"":" (config save failed)")+". "+worker.status()));return 1;}));
             rpc.then(ClientCommandManager.literal("off").executes(c->{settings.enabled=false;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Disabled"+(ok?"":" (config save failed)")+"."));return 1;}));
@@ -58,6 +63,19 @@ public final class RichPresenceClient implements ClientModInitializer {
         refresh(MinecraftClient.getInstance());
     }
     private boolean save(){try{settings.save();return true;}catch(IOException e){return false;}}
+    private boolean applyProfiles(PresenceTemplates.Profile[] draft,Boolean timer){
+        var menu=settings.menu;var single=settings.singleplayer;var multi=settings.multiplayer;
+        boolean oldTimer=settings.showTimer;
+        settings.menu=draft[0].copy();settings.singleplayer=draft[1].copy();settings.multiplayer=draft[2].copy();settings.showTimer=timer;
+        if(!save()){
+            settings.menu=menu;settings.singleplayer=single;settings.multiplayer=multi;settings.showTimer=oldTimer;
+            return false;
+        }
+        refresh(MinecraftClient.getInstance());return true;
+    }
+    private static int profileIndex(MinecraftClient c){
+        return c.world==null||c.player==null?0:c.isInSingleplayer()?1:2;
+    }
     private static long now(){return Instant.now().getEpochSecond();}
     private void refresh(MinecraftClient c){
         boolean playing=c.world!=null&&c.player!=null;
@@ -65,20 +83,29 @@ public final class RichPresenceClient implements ClientModInitializer {
         if(!settings.enabled){worker.request(settings.applicationId,settings.bridgeKey,null,false);return;}
         String details=playing?(c.isInSingleplayer()?"Playing Singleplayer":"Playing Multiplayer"):"In Main Menu";
         String state="Minecraft 1.19.2 | Quilt";
+        String dimensionName="Menu";
         if(playing){
             String dimension=c.world.getRegistryKey().getValue().getPath();
-            state="1.19.2 | "+switch(dimension){
+            dimensionName=switch(dimension){
                 case "overworld"->"Overworld";
                 case "the_nether"->"Nether";
                 case "the_end"->"The End";
                 default->"Modded Dimension";
             };
+            state="1.19.2 | "+dimensionName;
             if(settings.cpvpHook){
                 Map<?,?> m=CpvpHook.read();
                 details=CpvpHook.field(m,"details",details);
                 state=CpvpHook.field(m,"state",state);
             }
         }
-        worker.request(settings.applicationId,settings.bridgeKey,new Presence(details,state,started),true);
+        int profile=profileIndex(c);
+        String player=playing?c.player.getGameProfile().getName():"";
+        String server=profile==2&&c.getCurrentServerEntry()!=null?c.getCurrentServerEntry().name:"";
+        Map<String,String> values=Map.of("activity",details,"context",state,"version","1.19.2","loader","Quilt",
+            "dimension",dimensionName,"mode",profile==0?"Menu":profile==1?"Singleplayer":"Multiplayer",
+            "player",player,"server",server);
+        worker.request(settings.applicationId,settings.bridgeKey,
+            PresenceTemplates.create(settings.profile(profile),values,settings.showTimer,started),true);
     }
 }
