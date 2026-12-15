@@ -1,0 +1,66 @@
+package dev.hafiz.rpc;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import dev.hafiz.rpc.core.*;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.text.Text;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Map;
+
+public final class RichPresenceClient implements ClientModInitializer {
+    private Settings settings;
+    private PresenceWorker worker;
+    private long started;
+    private boolean inWorld;
+    private int ticks;
+    @Override public void onInitializeClient(){
+        settings=Settings.load();worker=new PresenceWorker();started=now();
+        ClientTickEvents.END_CLIENT_TICK.register(c->{if(++ticks>=40){ticks=0;refresh(c);}});
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c->worker.stop());
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher,access)->{
+            var rpc=ClientCommandManager.literal("rpc");
+            rpc.executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;});
+            rpc.then(ClientCommandManager.literal("status").executes(c->{c.getSource().sendFeedback(Text.literal("[RPC] "+worker.status()));return 1;}));
+            rpc.then(ClientCommandManager.literal("on").executes(c->{settings.enabled=true;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Enabled for this session"+(ok?"":" (config save failed)")+". "+worker.status()));return 1;}));
+            rpc.then(ClientCommandManager.literal("off").executes(c->{settings.enabled=false;boolean ok=save();refresh(MinecraftClient.getInstance());c.getSource().sendFeedback(Text.literal("[RPC] Disabled"+(ok?"":" (config save failed)")+"."));return 1;}));
+            rpc.then(ClientCommandManager.literal("appid").then(ClientCommandManager.argument("id",StringArgumentType.word()).executes(c->{
+                String id=StringArgumentType.getString(c,"id");
+                if(!id.matches("[0-9]{15,22}")){c.getSource().sendFeedback(Text.literal("[RPC] Enter a valid public Discord application ID."));return 0;}
+                settings.applicationId=id;boolean ok=save();refresh(MinecraftClient.getInstance());
+                c.getSource().sendFeedback(Text.literal("[RPC] Application ID set"+(ok?"":" (config save failed)")+"."));return 1;
+            })));
+            dispatcher.register(rpc);
+        });
+        refresh(MinecraftClient.getInstance());
+    }
+    private boolean save(){try{settings.save();return true;}catch(IOException e){return false;}}
+    private static long now(){return Instant.now().getEpochSecond();}
+    private void refresh(MinecraftClient c){
+        boolean playing=c.world!=null&&c.player!=null;
+        if(playing!=inWorld){inWorld=playing;started=now();}
+        if(!settings.enabled){worker.request(settings.applicationId,null,false);return;}
+        String details=playing?(c.isInSingleplayer()?"Playing Singleplayer":"Playing Multiplayer"):"In Main Menu";
+        String state="Minecraft 1.19.2 | Quilt";
+        if(playing){
+            String dimension=c.world.getRegistryKey().getValue().getPath();
+            state="1.19.2 | "+switch(dimension){
+                case "overworld"->"Overworld";
+                case "the_nether"->"Nether";
+                case "the_end"->"The End";
+                default->"Modded Dimension";
+            };
+            if(settings.cpvpHook){
+                Map<?,?> m=CpvpHook.read();
+                details=CpvpHook.field(m,"details",details);
+                state=CpvpHook.field(m,"state",state);
+            }
+        }
+        worker.request(settings.applicationId,new Presence(details,state,started),true);
+    }
+}

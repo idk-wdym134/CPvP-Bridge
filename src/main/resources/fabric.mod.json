@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "hafiz_rich_presence",
+  "version": "0.1.0-alpha.1",
+  "name": "Minecraft Rich Presence",
+  "description": "Optional client-side Discord Rich Presence, independent of CPvP Bridge.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.hafiz.rpc.RichPresenceClient"
+    ]
+  },
+  "depends": {
+    "minecraft": "1.19.2",
+    "java": ">=17",
+    "quilt_loader": ">=0.29.1",
+    "fabric-lifecycle-events-v1": "*",
+    "fabric-command-api-v2": "*"
+  },
+  "suggests": {
+    "cpvp_bridge": "*"
+  },
+  "contact": {
+    "sources": "https://github.com/idk-wdym134/CPvP-Bridge/tree/dev/rich-presence-1.19.2"
+  }
+}
