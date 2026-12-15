@@ -119,3 +119,7 @@ Bug reports and feature suggestions can be submitted through [GitHub Issues](../
 ---
 
 Built for modded PvP training.
+
+## Alpha 3 development
+
+Native Invictus Energy Cell consumption (hotbar 4), Cheirosiphon bursts (hotbar 2), and the native Ghastly callback are added for Diansu and SyuSpikee. Existing Amarite integration is unchanged. Team/FFA special ability restrictions remain. Gameplay validation is pending.

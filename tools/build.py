@@ -2,8 +2,9 @@
 """Generate Alpha 7 from the original project pack; merge legacy intermediary classes
 only AFTER Loom has remapped the newly compiled code. No third-party JARs are bundled."""
 import base64, bz2, hashlib, io, json, pathlib, re, shutil, struct, sys, zipfile
+from prime_patch import patch as patch_prime
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-VERSION = '0.2.0-alpha.2'
+VERSION = '0.3.0-alpha.3'
 PREFIX = 'data/cpvp/functions/'
 PKG = 'dev/hafiz/cpvp/'
 ROLES = {
@@ -103,6 +104,7 @@ tag @s remove cp7_self
     append('status', 'tellraw @s [{"text":"Mode (0=solo,1=team,2=raid,3=all,4=FFA): "},{"score":{"name":"#mode","objective":"cp4_state"}}]')
     # Existing function menu remains available for old callers.
     append('menu', 'tellraw @s [{"text":"[OPEN CHEST MENU]","color":"aqua","clickEvent":{"action":"run_command","value":"/cpvp:menu"}}]')
+    patch_prime(data)
     for path, text in data.items():
         assert path.startswith('data/') and '..' not in pathlib.PurePosixPath(path).parts
         if path.endswith('.json'):
@@ -118,7 +120,7 @@ tag @s remove cp7_self
         p=out/path
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding='utf-8')
-    (out/'pack.mcmeta').write_text(json.dumps({'pack':{'pack_format':10,'description':'CPvP Training Alpha 7 - bundled'}}), encoding='utf-8')
+    (out/'pack.mcmeta').write_text(json.dumps({'pack':{'pack_format':10,'description':'CPvP Training Alpha 7.1 - bundled'}}), encoding='utf-8')
     print('Validated and generated', len(data), 'Alpha 7 resources')
 
 def package():
@@ -138,7 +140,7 @@ def package():
                 entries[n]=z.read(n)
     m=json.loads(entries['fabric.mod.json'])
     assert m['version']==VERSION and m['depends']['quilt_loader']=='>=0.29.1'
-    for name in ('CPvPBridge','Training','TrainingMenu','LocatorHud'):
+    for name in ('CPvPBridge','Training','TrainingMenu','LocatorHud','PrimeCombat'):
         assert PKG+name+'.class' in entries
     for name in ('load','tick','internal/a7/target','mode/ffa'):
         assert PREFIX+name+'.mcfunction' in entries

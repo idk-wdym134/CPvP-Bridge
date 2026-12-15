@@ -21,7 +21,7 @@ public final class CPvPBridge implements ModInitializer {
             LOG.info("Amarite integration skipped: expected Amarite 1.6.5-public+1.19.2.");
         }
         if (matches(loader, "diansu_prime", "1.0.1+1.19.2") && matches(loader, "elysium", "1.0.23+1.19.2")) {
-            enable("Invictus", "dev.hafiz.cpvp.InvictusBridge");
+            if (enable("Invictus", "dev.hafiz.cpvp.InvictusBridge")) PrimeCombat.init();
         } else {
             LOG.info("Invictus integration skipped: expected Diansu Prime 1.0.1+1.19.2 and Elysium 1.0.23+1.19.2.");
         }
@@ -31,14 +31,16 @@ public final class CPvPBridge implements ModInitializer {
         return loader.getModContainer(id).map(mod -> version.equals(mod.getMetadata().getVersion().getFriendlyString())).orElse(false);
     }
 
-    private static void enable(String name, String className) {
+    private static boolean enable(String name, String className) {
         try {
             ModInitializer module = Class.forName(className, true, CPvPBridge.class.getClassLoader())
                 .asSubclass(ModInitializer.class).getDeclaredConstructor().newInstance();
             module.onInitialize();
             LOG.info(name + " integration registered.");
+            return true;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             LOG.log(Level.SEVERE, name + " integration initialization failed; check the mod versions and latest.log.", e);
+            return false;
         }
     }
 }
