@@ -21,7 +21,9 @@ public final class BridgeService extends Service {
     private volatile Socket activeSocket;
     private volatile long lastHeartbeat;
     private boolean sdkReady,activityLive,stopping;
-    private String lastApp="";
+    private final String lastApp=BridgeProtocol.OAUTH_APP_ID;
+    private int lastAuth=-1;
+    private long authDeadline;
     private int clearGeneration;
     static final String STOP_AND_CLEAR="dev.hafiz.rpc.STOP_AND_CLEAR";
     private BridgeProtocol.Message lastActivity;
@@ -33,7 +35,31 @@ public final class BridgeService extends Service {
             if(!running.get())return;
             try{
                 NativeRpc.pump();
-                if(activityLive&&SystemClock.elapsedRealtime()-lastHeartbeat>20000){
+                if(!stopping){
+                    int auth=NativeRpc.authState();
+                    if(auth!=lastAuth){
+                        int previous=lastAuth;lastAuth=auth;
+                        if(auth==1){
+                            // Clear any stale activity in this authenticated session.
+                            clearActivity();status("Discord authorized; waiting for Minecraft");
+                        }else{
+                            ++clearGeneration;activityLive=false;lastActivity=null;
+                            status(switch(auth){
+                                case 0->"Authorize CraftRelay in Discord";
+                                case 2->"Authorization failed or denied; stop and try again";
+                                case 3->"OAuth token exchange failed; check Public Client";
+                                case 4->"Discord connection lost; stop and authorize again";
+                                case 5->"Authorization expired; stop and authorize again";
+                                default->"Connecting authenticated Discord session";
+                            });
+                            if(previous==1||auth==6)authDeadline=SystemClock.elapsedRealtime()+120000;
+                        }
+                    }
+                    if((auth==0||auth==6)&&SystemClock.elapsedRealtime()>authDeadline){
+                        status("Authorization timed out; stopping bridge");gracefulStop();
+                    }
+                }
+                if(!stopping&&activityLive&&SystemClock.elapsedRealtime()-lastHeartbeat>20000){
                     clearActivity();status("Heartbeat expired; clear requested");
                 }
             }catch(Throwable e){Log.e(TAG,"SDK callback failure",e);stopSelf();return;}
@@ -51,12 +77,12 @@ public final class BridgeService extends Service {
         if(running.get()){if(stop)gracefulStop();return START_NOT_STICKY;}
         startForeground(NOTIFICATION,notification("Starting Discord SDK"));
         try{
-            NativeRpc.init();sdkReady=true;
+            if(stop){stopSelf();return START_NOT_STICKY;}
+            sdkReady=true;
+            NativeRpc.init();
+            authDeadline=SystemClock.elapsedRealtime()+120000;
             byte[] key=BridgeProtocol.key(MainActivity.pairingCode(this));
             running.set(true);main.post(pump);
-            lastApp=getSharedPreferences("rpc_cleanup",MODE_PRIVATE).getString("last_app","");
-            if(stop){gracefulStop();return START_NOT_STICKY;}
-            if(!lastApp.isEmpty()){clearActivity();status("Previous activity clear requested");}
             new Thread(()->serve(key),"minecraft-rpc-listener").start();
         }catch(Throwable e){Log.e(TAG,"SDK initialization failed",e);status("SDK initialization failed");stopSelf();}
         return START_NOT_STICKY;
@@ -64,7 +90,7 @@ public final class BridgeService extends Service {
     private Notification notification(String state){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this,"rpc").setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Minecraft RPC Companion").setContentText(state).setOngoing(true).setContentIntent(open).build();
+            .setContentTitle("CraftRelay OAuth Companion").setContentText(state).setOngoing(true).setContentIntent(open).build();
     }
     private void status(String text){
         if(!text.equals(lastStatus)){lastStatus=text;Log.i(TAG,text);notifications.notify(NOTIFICATION,notification(text));}
@@ -74,7 +100,7 @@ public final class BridgeService extends Service {
             listener=server;
             if(!running.get())return;
             server.bind(new InetSocketAddress("127.0.0.1",BridgeProtocol.PORT),4);
-            main.post(()->{if(running.get())status("Waiting for Minecraft");});
+            // The notification follows OAuth state, not just socket availability.
             while(running.get()){
                 try(Socket socket=server.accept()){
                     activeSocket=socket;
@@ -102,19 +128,19 @@ public final class BridgeService extends Service {
     private void apply(BridgeProtocol.Message msg,CompletableFuture<Integer> done){
         if(!running.get()||stopping||!sdkReady||done.isDone()){done.complete(4);return;}
         try{
-            try{Long.parseUnsignedLong(msg.app);}catch(NumberFormatException e){done.complete(3);return;}
+            if(!lastApp.equals(msg.app)){done.complete(3);return;}
+            if(NativeRpc.authState()!=1){done.complete(5);return;}
             if(msg.clear){
-                if(lastApp.isEmpty())rememberApp(msg.app);
-                clearActivity();status("Clear requested (Discord unverified)");done.complete(0);return;
+                boolean sent=clearActivity();
+                status(sent?"Authenticated clear requested (Discord unverified)":"Authenticated clear failed; retry pending");
+                done.complete(sent?0:6);return;
             }
             long now=SystemClock.elapsedRealtime();
             lastHeartbeat=now;
             if(activityLive&&same(lastActivity,msg)&&now-lastNativeUpdate<25000){
                 done.complete(0);return;
             }
-            if(activityLive&&lastActivity!=null&&!lastActivity.app.equals(msg.app))clearActivity();
             ++clearGeneration; // Cancel old delayed clear attempts before a new update.
-            rememberApp(msg.app);
             lastHeartbeat=now;
             NativeRpc.update(msg.app,msg.details.getBytes(StandardCharsets.UTF_8),msg.state.getBytes(StandardCharsets.UTF_8),msg.started);
             // Clear even on timeout or game kill, since SDK could have queued an update.
@@ -124,11 +150,12 @@ public final class BridgeService extends Service {
                 @Override public void run(){
                     if(!running.get()||stopping||done.isDone()){if(running.get()&&!stopping)clearActivity();done.complete(4);return;}
                     try{
+                        if(NativeRpc.authState()!=1){clearActivity();done.complete(5);return;}
                         int result=NativeRpc.result();
                         if(result==0&&SystemClock.elapsedRealtime()<deadline){main.postDelayed(this,100);return;}
                         if(result==1){
                             lastActivity=msg;lastNativeUpdate=SystemClock.elapsedRealtime();
-                            status("Discord SDK acknowledged activity");done.complete(0);
+                            status("Authenticated Discord activity acknowledged");done.complete(0);
                         }else{
                             clearActivity();status(result==0?"Discord SDK timeout":"Discord SDK rejected activity");
                             done.complete(result==0?2:1);
@@ -138,35 +165,46 @@ public final class BridgeService extends Service {
             });
         }catch(Throwable e){Log.e(TAG,"Activity update failed",e);clearActivity();done.complete(1);}
     }
-    private void rememberApp(String app){
-        if(!app.equals(lastApp)){
-            lastApp=app;
-            getSharedPreferences("rpc_cleanup",MODE_PRIVATE).edit().putString("last_app",app).apply();
-        }
+    private boolean sendClear(String app){
+        if(!sdkReady||NativeRpc.authState()!=1)return false;
+        try{NativeRpc.clearForApp(app);Log.i(TAG,"Authenticated SDK clear requested; no remote acknowledgement API");return true;}
+        catch(Throwable e){Log.w(TAG,"Authenticated SDK clear call failed",e);return false;}
     }
-    private void sendClear(String app){
-        if(!sdkReady||app.isEmpty())return;
-        try{NativeRpc.clearForApp(app);Log.i(TAG,"SDK clear requested; no remote acknowledgement API");}
-        catch(Throwable e){Log.w(TAG,"SDK clear call failed",e);}
-    }
-    private void clearActivity(){
+    private boolean clearActivity(){
         activityLive=false;lastActivity=null;
         int generation=++clearGeneration;
-        String app=lastApp;
-        sendClear(app);
-        // Bounded best-effort retry; the SDK does not return a clear acknowledgement.
+        boolean sent=sendClear(lastApp);
         for(long delay:new long[]{1000L,2500L})main.postDelayed(()->{
-            if(running.get()&&generation==clearGeneration)sendClear(app);
+            if(running.get()&&generation==clearGeneration)sendClear(lastApp);
         },delay);
+        return sent;
     }
     private void gracefulStop(){
         if(stopping)return;
         stopping=true;
         try{if(listener!=null)listener.close();}catch(IOException ignored){}
         try{if(activeSocket!=null)activeSocket.close();}catch(IOException ignored){}
-        clearActivity();status("Stopping: clear requested");
-        // Keep the SDK and its callback pump alive while the clear is dispatched.
-        main.postDelayed(()->{if(running.get())stopSelf();},3500);
+        boolean sent=clearActivity();
+        status(sent?"Stopping: authenticated clear requested":"Stopping: no authenticated clear available");
+        // Pump clears before requesting the asynchronous disconnect.
+        main.postDelayed(()->{
+            if(!running.get())return;
+            ++clearGeneration;
+            try{
+                NativeRpc.disconnect();
+                long deadline=SystemClock.elapsedRealtime()+5000;
+                main.post(new Runnable(){
+                    @Override public void run(){
+                        if(!running.get())return;
+                        try{
+                            if(NativeRpc.disconnected()){status("Authenticated session disconnected");stopSelf();}
+                            else if(SystemClock.elapsedRealtime()>=deadline){status("Disconnect timeout; stopping");stopSelf();}
+                            else main.postDelayed(this,100);
+                        }catch(Throwable e){Log.w(TAG,"Disconnect check failed",e);stopSelf();}
+                    }
+                });
+            }catch(Throwable e){Log.w(TAG,"Disconnect failed",e);stopSelf();}
+        },sent?3500:0);
     }
     @Override public void onDestroy(){
         running.set(false);

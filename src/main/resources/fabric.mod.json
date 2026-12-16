@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "hafiz_rich_presence",
-  "version": "0.1.0-alpha.3.2",
+  "version": "0.1.0-alpha.4",
   "name": "Minecraft Rich Presence",
   "description": "Optional client-side Discord Rich Presence, independent of CPvP Bridge.",
   "environment": "client",
@@ -25,6 +25,6 @@
     "modmenu": "*"
   },
   "contact": {
-    "sources": "https://github.com/idk-wdym134/CPvP-Bridge/tree/dev/rich-presence-1.19.2-alpha3.2"
+    "sources": "https://github.com/idk-wdym134/CPvP-Bridge/tree/dev/rich-presence-1.19.2-alpha4"
   }
 }

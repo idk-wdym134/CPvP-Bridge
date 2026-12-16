@@ -18,6 +18,13 @@ class BridgeProtocolTest {
         bytes.reset();BridgeProtocol.reply(new DataOutputStream(bytes),k,nonce,0);
         assertEquals(0,BridgeProtocol.readReply(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())),k,nonce));
     }
+    @Test void rejectsAlpha32Protocol()throws Exception{
+        byte[] k=BridgeProtocol.key(BridgeProtocol.newCode());
+        var bytes=new ByteArrayOutputStream();
+        BridgeProtocol.serverHello(new DataOutputStream(bytes),k);
+        byte[] old=bytes.toByteArray();old[3]=0x32;
+        assertThrows(IOException.class,()->BridgeProtocol.clientHello(new DataInputStream(new ByteArrayInputStream(old)),k));
+    }
     @Test void rejectsWrongKeyAndTampering()throws Exception{
         byte[] k=BridgeProtocol.key("00000000000000000000000000000000");
         byte[] wrong=BridgeProtocol.key("ffffffffffffffffffffffffffffffff");

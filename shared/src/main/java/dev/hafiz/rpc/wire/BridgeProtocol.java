@@ -9,7 +9,9 @@ import javax.crypto.spec.SecretKeySpec;
 
 /** Local, versioned, bounded protocol. Pairing key is never transmitted. */
 public final class BridgeProtocol {
-    public static final int PORT=42719, MAGIC=0x48525032, MAX=1024;
+    public static final int PORT=42719, MAGIC=0x48525034, MAX=1024;
+    // Alpha 4 Android authorization is bound to the registered mobile redirect.
+    public static final String OAUTH_APP_ID="1582398046057140328";
     private static final SecureRandom RANDOM=new SecureRandom();
     private BridgeProtocol(){}
     public static byte[] key(String code){

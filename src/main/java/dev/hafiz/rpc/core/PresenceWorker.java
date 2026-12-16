@@ -128,7 +128,7 @@ public final class PresenceWorker {
         if(!Objects.equals(sent,r)||now-lastSend>=interval){
             transport.update(r.value());sent=r;lastSend=System.nanoTime();
         }
-        report(r,android?"Connected (Android SDK acknowledged)":"Connected (desktop IPC)",false);
+        report(r,android?"Connected (Android OAuth SDK acknowledged)":"Connected (desktop IPC)",false);
     }
     public void stop(){
         Request r=desired.get();request(r.app(),r.key(),null,false,r.attempt()+1);

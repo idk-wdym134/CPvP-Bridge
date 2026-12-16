@@ -29,7 +29,9 @@ public final class AndroidBridge implements Transport {
             if(status!=0)throw new IOException(switch(status){
                 case 1->"Discord SDK rejected activity; check signed-in Discord and activity sharing";
                 case 2->"Discord SDK callback timed out";
-                case 3->"Invalid application ID";
+                case 3->"Application ID differs from Companion OAuth ID";
+                case 5->"Authorize Discord in Alpha 4 Companion first";
+                case 6->"Authenticated SDK clear call failed";
                 default->"Android companion not ready";
             });
         }
