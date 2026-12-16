@@ -28,25 +28,33 @@ public final class MainActivity extends Activity {
         }catch(Throwable error){DiagnosticLog.failure("Engine activity registration failed",error);}
         DiagnosticLog.browserInfo(this);
         LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(28,28,28,28);
-        TextView title=new TextView(this);title.setText("CraftRelay Companion - Alpha 4.2");title.setTextSize(22);layout.addView(title);
-        TextView instructions=new TextView(this);instructions.setText("Link Discord using the official authorization screen. Wait for the notification Discord authorized; then open Minecraft with the matching Alpha 4 JAR. Pair if needed and use /rpc on. The OAuth session ends when the bridge stops. No passwords or tokens are requested.");layout.addView(instructions);
+        TextView title=new TextView(this);title.setText("CraftRelay Companion - Alpha 4.3");title.setTextSize(22);layout.addView(title);
+        TextView instructions=new TextView(this);instructions.setText("First start: authorize using Discord's official screen. Later starts reuse the encrypted login or refresh it automatically. Wait for Discord authorized, then use the Alpha 4 JAR and /rpc on. Stop bridge clears activity without forgetting login. No passwords or tokens are requested.");layout.addView(instructions);
         String code=pairingCode(this);
         TextView key=new TextView(this);key.setText(code);key.setTextIsSelectable(true);layout.addView(key);
         Button copy=new Button(this);copy.setText("Copy pairing code");copy.setOnClickListener(v->{
             ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("RPC local pairing code",code));
         });layout.addView(copy);
-        Button start=new Button(this);start.setText("Link Discord / Start bridge");start.setOnClickListener(v->{
+        Button start=new Button(this);start.setText("Start bridge / Link Discord");start.setOnClickListener(v->{
             DiagnosticLog.note("UI: Link Discord / Start bridge pressed");
             DiagnosticLog.browserInfo(this);
-            try{OAuthApiCheck.verify();startForegroundService(new Intent(this,BridgeService.class));DiagnosticLog.note("UI: startForegroundService returned");Toast.makeText(this,"Authorizing Discord; check notification",Toast.LENGTH_SHORT).show();}
+            try{OAuthApiCheck.verify();startForegroundService(new Intent(this,BridgeService.class));DiagnosticLog.note("UI: startForegroundService returned");Toast.makeText(this,"Starting Discord session; check notification",Toast.LENGTH_SHORT).show();}
             catch(Throwable e){DiagnosticLog.failure("UI: unable to start bridge",e);Toast.makeText(this,"Unable to start bridge; export latestlog.txt",Toast.LENGTH_LONG).show();}
         });layout.addView(start);
-        Button stop=new Button(this);stop.setText("Clear & disconnect bridge");stop.setOnClickListener(v->{
+        Button stop=new Button(this);stop.setText("Stop bridge (keep login)");stop.setOnClickListener(v->{
             try{
                 startForegroundService(new Intent(this,BridgeService.class).setAction(BridgeService.STOP_AND_CLEAR));
-                Toast.makeText(this,"Stopping authenticated session; Discord removal still needs testing.",Toast.LENGTH_LONG).show();
+                Toast.makeText(this,"Stopping bridge; saved login retained.",Toast.LENGTH_LONG).show();
             }catch(Exception e){Toast.makeText(this,"Unable to request clear",Toast.LENGTH_LONG).show();}
         });layout.addView(stop);
+        Button unlink=new Button(this);unlink.setText("Forget saved Discord login");unlink.setOnClickListener(v->{
+            new AlertDialog.Builder(this).setTitle("Forget Discord login?")
+                .setMessage("Stops the bridge and deletes the encrypted local login. You will need to authorize next time. To revoke access remotely, remove CraftRelay in Discord Authorized Apps.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Forget",(d,w)->{
+                    try{startForegroundService(new Intent(this,BridgeService.class).setAction(BridgeService.UNLINK));}
+                    catch(Exception e){DiagnosticLog.failure("Unable to forget login",e);Toast.makeText(this,"Unable to forget login",Toast.LENGTH_LONG).show();}
+                }).show();
+        });layout.addView(unlink);
         TextView help=new TextView(this);
         help.setText("After a crash, reopen the app without pressing Link Discord again, then export latestlog.txt.");
         layout.addView(help);

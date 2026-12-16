@@ -1,3 +1,13 @@
+# CraftRelay — Alpha 4.3 Persistent Authentication (Alpha 4 JAR)
+
+- APK-only, versionCode 7; same app ID, OAuth scopes, Android ARM64 ABI and wire protocol.
+- Persist official SDK access/refresh tokens and expiry using app-private AES-256-GCM and Android Keystore; backup disabled. No raw tokens or secrets in logs.
+- Restore saved access tokens; use official public-client RefreshToken when nearing expiry, when the SDK signals expiration, or when a stored token is rejected. Persist rotated tokens before updating SDK credentials.
+- Retry disconnected SDK sessions up to three times without launching an authorization screen. SDK handles its own transient reconnects. Restart bridge if retries fail; forget saved login if authorization was revoked.
+- Stop bridge and /rpc off keep the saved login. Explicit Forget saved Discord login deletes local credentials and stops bridge; remote OAuth revocation is via Discord Authorized Apps.
+- Preserve the existing pairing code on an in-place signed APK upgrade. Debug signing may still require reinstall if certificates differ. No change to Alpha 4 JAR; it may require /rpc on again if it times out while SDK reconnects.
+- Test first authorization, stop/start, /rpc off/on, process restart, reboot, network loss, refresh and explicit forget. On-device OAuth and stale-activity behavior are not yet verified. Timer behavior is still controlled by the existing mod.
+
 # CraftRelay — Alpha 4.2 Companion OAuth crash fix (Alpha 4 JAR)
 
 - Confirmed the official SDK input's SHA-256 matches the Alpha 4.1 build. Bytecode maps AuthenticationActivity.java:49 to WindowCompat.setDecorFitsSystemWindows(Window, boolean), introduced in AndroidX Core 1.5.0. Browser 1.8.0 alone declares Core 1.1.0; the local SDK AAR has no Maven transitive dependency metadata.

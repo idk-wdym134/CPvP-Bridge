@@ -23,9 +23,11 @@ public final class BridgeService extends Service {
     private boolean sdkReady,activityLive,stopping;
     private final String lastApp=BridgeProtocol.OAUTH_APP_ID;
     private int lastAuth=-1;
-    private long authDeadline;
+    private long authDeadline,nextReconnect;
+    private int reconnectAttempts;
     private int clearGeneration;
     static final String STOP_AND_CLEAR="dev.hafiz.rpc.STOP_AND_CLEAR";
+    static final String UNLINK="dev.hafiz.rpc.UNLINK";
     private BridgeProtocol.Message lastActivity;
     private long lastNativeUpdate;
     private NotificationManager notifications;
@@ -41,22 +43,30 @@ public final class BridgeService extends Service {
                         int previous=lastAuth;lastAuth=auth;
                         if(auth==1){
                             // Clear any stale activity in this authenticated session.
+                            reconnectAttempts=0;nextReconnect=0;
                             clearActivity();status("Discord authorized; waiting for Minecraft");
                         }else{
                             ++clearGeneration;activityLive=false;lastActivity=null;
                             status(switch(auth){
                                 case 0->"Authorize CraftRelay in Discord";
-                                case 2->"Authorization failed or denied; stop and try again";
-                                case 3->"OAuth token exchange failed; check Public Client";
-                                case 4->"Discord connection lost; stop and authorize again";
-                                case 5->"Authorization expired; stop and authorize again";
-                                default->"Connecting authenticated Discord session";
+                                case 2->"Authorization failed or denied; restart bridge";
+                                case 3->"OAuth update failed; restart bridge";
+                                case 4->"Discord connection lost; retrying saved login";
+                                case 5->"Token refresh failed; restart bridge or forget login if revoked";
+                                default->"Connecting or refreshing saved Discord session";
                             });
-                            if(previous==1||auth==6)authDeadline=SystemClock.elapsedRealtime()+120000;
+                            if(previous==1)authDeadline=SystemClock.elapsedRealtime()+120000;
+                            if(auth==4&&nextReconnect==0)nextReconnect=SystemClock.elapsedRealtime()+5000;
                         }
                     }
-                    if((auth==0||auth==6)&&SystemClock.elapsedRealtime()>authDeadline){
-                        status("Authorization timed out; stopping bridge");gracefulStop();
+                    long now=SystemClock.elapsedRealtime();
+                    if(auth==4&&reconnectAttempts<3&&now>=nextReconnect){
+                        long[] delays={15000L,30000L,60000L};
+                        nextReconnect=now+delays[reconnectAttempts++];
+                        NativeRpc.retryConnection();
+                    }
+                    if((auth==0||auth==6||auth==4)&&now>authDeadline){
+                        status("Connection timed out; saved login retained");gracefulStop();
                     }
                 }
                 if(!stopping&&activityLive&&SystemClock.elapsedRealtime()-lastHeartbeat>20000){
@@ -74,17 +84,22 @@ public final class BridgeService extends Service {
         notifications.createNotificationChannel(new NotificationChannel("rpc","Minecraft Rich Presence",NotificationManager.IMPORTANCE_LOW));
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        boolean stop=intent!=null&&STOP_AND_CLEAR.equals(intent.getAction());
-        DiagnosticLog.note(stop?"BridgeService.onStartCommand: stop":"BridgeService.onStartCommand: start");
-        if(running.get()){if(stop)gracefulStop();return START_NOT_STICKY;}
+        boolean unlink=intent!=null&&UNLINK.equals(intent.getAction());
+        boolean stop=unlink||(intent!=null&&STOP_AND_CLEAR.equals(intent.getAction()));
+        DiagnosticLog.note(unlink?"BridgeService.onStartCommand: forget login":stop?"BridgeService.onStartCommand: stop":"BridgeService.onStartCommand: start");
+        if(running.get()){
+            if(unlink)forgetLogin();
+            if(stop)gracefulStop();
+            return START_NOT_STICKY;
+        }
         try{
             DiagnosticLog.note("BridgeService: before startForeground");
             startForeground(NOTIFICATION,notification("Starting Discord SDK"));
             DiagnosticLog.note("BridgeService: foreground started");
-            if(stop){stopSelf();return START_NOT_STICKY;}
+            if(stop){if(unlink)forgetLogin();stopSelf();return START_NOT_STICKY;}
             sdkReady=true;
             DiagnosticLog.note("BridgeService: before NativeRpc.init");
-            NativeRpc.init();
+            NativeRpc.init(this);
             DiagnosticLog.note("BridgeService: NativeRpc.init returned");
             authDeadline=SystemClock.elapsedRealtime()+120000;
             byte[] key=BridgeProtocol.key(MainActivity.pairingCode(this));
@@ -186,6 +201,10 @@ public final class BridgeService extends Service {
         },delay);
         return sent;
     }
+    private void forgetLogin(){
+        boolean ok=NativeRpc.forget(this);
+        android.widget.Toast.makeText(this,ok?"Saved Discord login removed":"Unable to remove saved login; check log",android.widget.Toast.LENGTH_LONG).show();
+    }
     private void gracefulStop(){
         if(stopping)return;
         stopping=true;
@@ -194,10 +213,15 @@ public final class BridgeService extends Service {
         boolean sent=clearActivity();
         status(sent?"Stopping: authenticated clear requested":"Stopping: no authenticated clear available");
         // Pump clears before requesting the asynchronous disconnect.
-        main.postDelayed(()->{
+        final long tokenDeadline=SystemClock.elapsedRealtime()+30000L;
+        main.postDelayed(new Runnable(){
+            @Override public void run(){
             if(!running.get())return;
+            // Allow a rotating refresh token to reach encrypted storage before teardown.
+            if(sdkReady&&NativeRpc.tokenBusy()&&SystemClock.elapsedRealtime()<tokenDeadline){main.postDelayed(this,250);return;}
             ++clearGeneration;
             try{
+                if(NativeRpc.authState()==1)sendClear(lastApp);
                 NativeRpc.disconnect();
                 long deadline=SystemClock.elapsedRealtime()+5000;
                 main.post(new Runnable(){
@@ -211,6 +235,7 @@ public final class BridgeService extends Service {
                     }
                 });
             }catch(Throwable e){Log.w(TAG,"Disconnect failed",e);stopSelf();}
+            }
         },sent?3500:0);
     }
     @Override public void onDestroy(){
