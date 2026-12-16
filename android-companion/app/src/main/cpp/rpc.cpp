@@ -158,6 +158,7 @@ extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_nativeI
         refreshToken=fromJava(env,refresh);
         client->SetApplicationId(application);
         client->SetStatusChangedCallback([id](discordpp::Client::Status status,discordpp::Client::Error error,int32_t){
+            stage((std::string("SDK status=")+std::to_string(static_cast<int>(status))+" error="+std::to_string(static_cast<int>(error))).c_str());
             if(!current(id)||!connecting||busy||auth==3||auth==5)return;
             if(status==discordpp::Client::Status::Ready){auth=1;refreshOnReconnect=false;refreshedAfterFailure=false;return;}
             if(error==discordpp::Client::Error::UnexpectedClose&&!refreshedAfterFailure)refreshOnReconnect=true;
@@ -176,7 +177,7 @@ extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_nativeI
     }catch(...){busy=false;auth=2;stage("OAuth initialization exception");failJava(env,"Discord OAuth initialization failed");}
 }
 extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_retryConnection(JNIEnv*,jclass){
-    if(!client||stopping||busy||auth!=4||!haveToken)return;
+    if(!client||stopping||busy||(auth!=4&&auth!=6)||!haveToken)return;
     try{
         if(client->GetStatus()==discordpp::Client::Status::Ready){auth=1;return;}
         if(client->GetStatus()!=discordpp::Client::Status::Disconnected)return;
