@@ -62,29 +62,36 @@ public final class BridgeService extends Service {
                 if(!stopping&&activityLive&&SystemClock.elapsedRealtime()-lastHeartbeat>20000){
                     clearActivity();status("Heartbeat expired; clear requested");
                 }
-            }catch(Throwable e){Log.e(TAG,"SDK callback failure",e);stopSelf();return;}
+            }catch(Throwable e){DiagnosticLog.failure("BridgeService: SDK callback failure",e);stopSelf();return;}
             main.postDelayed(this,100);
         }
     };
     @Override public IBinder onBind(Intent i){return null;}
     @Override public void onCreate(){
         super.onCreate();
+        DiagnosticLog.note("BridgeService.onCreate");
         notifications=getSystemService(NotificationManager.class);
         notifications.createNotificationChannel(new NotificationChannel("rpc","Minecraft Rich Presence",NotificationManager.IMPORTANCE_LOW));
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         boolean stop=intent!=null&&STOP_AND_CLEAR.equals(intent.getAction());
+        DiagnosticLog.note(stop?"BridgeService.onStartCommand: stop":"BridgeService.onStartCommand: start");
         if(running.get()){if(stop)gracefulStop();return START_NOT_STICKY;}
-        startForeground(NOTIFICATION,notification("Starting Discord SDK"));
         try{
+            DiagnosticLog.note("BridgeService: before startForeground");
+            startForeground(NOTIFICATION,notification("Starting Discord SDK"));
+            DiagnosticLog.note("BridgeService: foreground started");
             if(stop){stopSelf();return START_NOT_STICKY;}
             sdkReady=true;
+            DiagnosticLog.note("BridgeService: before NativeRpc.init");
             NativeRpc.init();
+            DiagnosticLog.note("BridgeService: NativeRpc.init returned");
             authDeadline=SystemClock.elapsedRealtime()+120000;
             byte[] key=BridgeProtocol.key(MainActivity.pairingCode(this));
             running.set(true);main.post(pump);
+            DiagnosticLog.note("BridgeService: callback pump scheduled");
             new Thread(()->serve(key),"minecraft-rpc-listener").start();
-        }catch(Throwable e){Log.e(TAG,"SDK initialization failed",e);status("SDK initialization failed");stopSelf();}
+        }catch(Throwable e){DiagnosticLog.failure("BridgeService: SDK initialization failed",e);status("SDK initialization failed");stopSelf();}
         return START_NOT_STICKY;
     }
     private Notification notification(String state){
@@ -93,7 +100,7 @@ public final class BridgeService extends Service {
             .setContentTitle("CraftRelay OAuth Companion").setContentText(state).setOngoing(true).setContentIntent(open).build();
     }
     private void status(String text){
-        if(!text.equals(lastStatus)){lastStatus=text;Log.i(TAG,text);notifications.notify(NOTIFICATION,notification(text));}
+        if(!text.equals(lastStatus)){lastStatus=text;DiagnosticLog.note("Bridge status: "+text);try{notifications.notify(NOTIFICATION,notification(text));}catch(Throwable e){DiagnosticLog.failure("Notification update failed",e);}}
     }
     private void serve(byte[] key){
         try(ServerSocket server=new ServerSocket()){
@@ -163,12 +170,12 @@ public final class BridgeService extends Service {
                     }catch(Throwable e){clearActivity();status("SDK update failed");done.complete(1);}
                 }
             });
-        }catch(Throwable e){Log.e(TAG,"Activity update failed",e);clearActivity();done.complete(1);}
+        }catch(Throwable e){DiagnosticLog.failure("Activity update failed",e);clearActivity();done.complete(1);}
     }
     private boolean sendClear(String app){
         if(!sdkReady||NativeRpc.authState()!=1)return false;
         try{NativeRpc.clearForApp(app);Log.i(TAG,"Authenticated SDK clear requested; no remote acknowledgement API");return true;}
-        catch(Throwable e){Log.w(TAG,"Authenticated SDK clear call failed",e);return false;}
+        catch(Throwable e){DiagnosticLog.failure("Authenticated SDK clear call failed",e);return false;}
     }
     private boolean clearActivity(){
         activityLive=false;lastActivity=null;
@@ -207,13 +214,14 @@ public final class BridgeService extends Service {
         },sent?3500:0);
     }
     @Override public void onDestroy(){
+        DiagnosticLog.note("BridgeService.onDestroy");
         running.set(false);
         main.removeCallbacksAndMessages(null);
         try{if(listener!=null)listener.close();}catch(IOException ignored){}
         try{if(activeSocket!=null)activeSocket.close();}catch(IOException ignored){}
         ++clearGeneration;
         if(!stopping&&activityLive)sendClear(lastApp);
-        if(sdkReady)try{NativeRpc.shutdown();}catch(Throwable e){Log.w(TAG,"Shutdown failed",e);}
+        if(sdkReady)try{NativeRpc.shutdown();}catch(Throwable e){DiagnosticLog.failure("SDK shutdown failed",e);}
         sdkReady=false;stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }
 }

@@ -12,7 +12,29 @@ std::shared_ptr<discordpp::Client> client;
 constexpr uint64_t application=1582398046057140328ULL;
 uint64_t generation=0, session=0;
 int result=0, auth=0;
-bool stopping=false, connecting=false;
+bool stopping=false, connecting=false, firstPump=true;
+JavaVM* vm=nullptr;
+jclass logger=nullptr;
+jmethodID recordStage=nullptr;
+// Constant labels only. Call from the SDK main callback looper.
+void stage(const char* name){
+    if(!vm||!logger||!recordStage)return;
+    JNIEnv* env=nullptr;
+    if(vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6)!=JNI_OK||!env||env->ExceptionCheck())return;
+    jstring value=env->NewStringUTF(name);
+    if(value){env->CallStaticVoidMethod(logger,recordStage,value);env->DeleteLocalRef(value);}
+    if(env->ExceptionCheck())env->ExceptionClear();
+}
+void configureLog(JNIEnv* env,jclass type){
+    if(logger)return;
+    if(env->GetJavaVM(&vm)!=JNI_OK)return;
+    jmethodID method=env->GetStaticMethodID(type,"recordStage","(Ljava/lang/String;)V");
+    if(env->ExceptionCheck()){env->ExceptionClear();return;}
+    if(!method)return;
+    logger=static_cast<jclass>(env->NewGlobalRef(type));
+    if(env->ExceptionCheck()){env->ExceptionClear();logger=nullptr;return;}
+    recordStage=method;
+}
 // auth: 0 waiting for authorization, 1 ready, 2 authorize failed,
 // 3 token exchange/update failed, 4 connection lost/failed, 5 expired,
 // 6 connecting.
@@ -38,19 +60,28 @@ void failJava(JNIEnv* env,const char* msg){
     if(cls)env->ThrowNew(cls,msg);
 }
 }
-extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_init(JNIEnv* env,jclass){
-    if(client)return;
+extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_init(JNIEnv* env,jclass type){
+    configureLog(env,type);
+    stage("init entered");
+    if(client){stage("client already exists");return;}
     try{
+        firstPump=true;
+        stage("before Client constructor");
         client=std::make_shared<discordpp::Client>();
+        stage("Client constructed");
         const uint64_t id=++session;
         auth=0;result=0;stopping=false;connecting=false;
+        stage("before SetApplicationId");
         client->SetApplicationId(application);
+        stage("SetApplicationId returned");
+        stage("before SetStatusChangedCallback");
         client->SetStatusChangedCallback([id](discordpp::Client::Status status,discordpp::Client::Error error,int32_t){
             if(!current(id)||!connecting||auth==5)return;
             if(status==discordpp::Client::Status::Ready){auth=1;return;}
             if(error!=discordpp::Client::Error::None||status==discordpp::Client::Status::Disconnected){auth=4;return;}
             auth=6;
         });
+        stage("before SetTokenExpirationCallback");
         client->SetTokenExpirationCallback([id](){
             if(!current(id))return;
             // Alpha 4 keeps credentials only for this service lifetime.
@@ -58,29 +89,43 @@ extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_init(JN
             if(ready())client->ClearRichPresence();
             auth=5;++generation;result=2;client->Disconnect();
         });
+        stage("before CreateAuthorizationCodeVerifier");
         auto verifier=client->CreateAuthorizationCodeVerifier();
+        stage("PKCE verifier created (value omitted)");
         discordpp::AuthorizationArgs args{};
+        stage("before AuthorizationArgs configuration");
         args.SetClientId(application);
         args.SetScopes(discordpp::Client::GetDefaultPresenceScopes());
         args.SetCodeChallenge(verifier.Challenge());
+        stage("before Authorize");
         client->Authorize(args,[id,verifier](discordpp::ClientResult response,std::string code,std::string redirect){
+            stage("Authorize callback entered");
             if(!current(id))return;
-            if(!response.Successful()){auth=2;return;}
+            if(!response.Successful()){stage("Authorize failed");auth=2;return;}
+            stage("Authorize succeeded; before GetToken");
             client->GetToken(application,code,verifier.Verifier(),redirect,
                 [id](discordpp::ClientResult response,std::string access,std::string,discordpp::AuthorizationTokenType type,int32_t,std::string){
+                    stage("GetToken callback entered");
                     if(!current(id))return;
-                    if(!response.Successful()||access.empty()){auth=3;return;}
+                    if(!response.Successful()||access.empty()){stage("GetToken failed");auth=3;return;}
+                    stage("GetToken succeeded; before UpdateToken");
                     client->UpdateToken(type,access,[id](discordpp::ClientResult response){
+                        stage("UpdateToken callback entered");
                         if(!current(id))return;
-                        if(!response.Successful()){auth=3;return;}
+                        if(!response.Successful()){stage("UpdateToken failed");auth=3;return;}
+                        stage("before Connect");
                         auth=6;connecting=true;client->Connect();
+                        stage("Connect returned");
                     });
                 });
         });
-    }catch(...){auth=2;failJava(env,"Discord OAuth initialization failed");}
+        stage("Authorize returned");
+    }catch(...){stage("native initialization caught C++ exception");auth=2;failJava(env,"Discord OAuth initialization failed");}
 }
 extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_pump(JNIEnv*,jclass){
+    if(firstPump)stage("before first RunCallbacks");
     discordpp::RunCallbacks();
+    if(firstPump){firstPump=false;stage("first RunCallbacks returned");}
 }
 extern "C" JNIEXPORT jint JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_authState(JNIEnv*,jclass){
     if(auth==1&&!ready())return 6;
@@ -108,13 +153,17 @@ extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_clearFo
     catch(...){failJava(env,"SDK clear call failed");}
 }
 extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_disconnect(JNIEnv*,jclass){
+    stage("before Disconnect");
     stopping=true;++generation;result=0;
     if(client)client->Disconnect();
+    stage("Disconnect returned");
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_disconnected(JNIEnv*,jclass){
     return !client||client->GetStatus()==discordpp::Client::Status::Disconnected;
 }
 extern "C" JNIEXPORT void JNICALL Java_dev_hafiz_rpc_companion_NativeRpc_shutdown(JNIEnv*,jclass){
+    stage("before SDK shutdown");
     stopping=true;++generation;++session;result=0;auth=0;connecting=false;
     if(client){if(client->GetStatus()!=discordpp::Client::Status::Disconnected)client->Disconnect();client.reset();}
+    stage("SDK shutdown returned");
 }

@@ -1,3 +1,16 @@
+# CraftRelay — Alpha 4.1 Companion Diagnostics (Alpha 4 JAR)
+
+## APK-only diagnostics update
+
+Use the existing Alpha 4 Minecraft JAR. Android protocol, application ID, OAuth scopes and flow remain unchanged to reproduce the crash with instrumentation.
+
+- Companion writes bounded private `latestlog.txt` (256 KiB), appending across restarts and syncing checkpoints to storage. No storage permission or crash report shortcut is required.
+- View, Copy or Export latestlog.txt in the app. Export uses Android's document picker; choose Downloads.
+- If Link Discord crashes, reopen the app without pressing Link Discord again and export the log. Java uncaught exceptions include class and stack frames, not raw exception messages. Android 11+ previous-process exit reason/status is recorded when available. Native crashes may lack a symbolized stack.
+- JNI checkpoints bracket SDK construction, PKCE, Authorize, first callback pump, token exchange and Connect. Browser resolver and Custom Tabs provider count are logged. No raw OAuth credentials, pairing key, callback URI or presence text is intentionally written.
+- No new signing keystore is configured. Reinstall may still be required if debug signing differs; export any log before uninstalling. Re-pair after reinstall.
+- This update diagnoses, rather than claiming to fix, the authorization crash. CI and device tests are required.
+
 # CraftRelay — Minecraft Rich Presence 1.19.2 Alpha 4 OAuth
 
 Experimental authenticated Android Rich Presence branch for Quilt Loader 0.29.1+ / QFAPI and Java 17+. Standalone client mod. Based on Alpha 3.2; it preserves per-profile custom presence, Mod Menu controls, saved startup preference, pairing, and manual retry. Desktop IPC is unchanged.
