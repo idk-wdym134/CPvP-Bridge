@@ -11,7 +11,35 @@ final class NativeRpc {
         }
     }
     private static void recordStage(String stage){DiagnosticLog.note("JNI: "+stage);}
-    static native void init();
+    private static android.content.Context context;
+    private static boolean remember;
+    static void init(android.content.Context c){
+        context=c.getApplicationContext();remember=true;
+        OAuthStore.Session saved=null;
+        try{saved=OAuthStore.load(context);}
+        catch(Exception e){
+            DiagnosticLog.failure("Saved OAuth session unreadable; use Unlink Discord",e);
+            throw new IllegalStateException("Saved OAuth session unreadable");
+        }
+        DiagnosticLog.note(saved==null?"OAuth: no saved login":"OAuth: restoring saved login");
+        nativeInit(saved==null?"":saved.usableAccess(),saved==null?"":saved.refresh);
+    }
+    private static boolean saveSession(String access,String refresh,int expires){
+        if(!remember||context==null)return false;
+        try{
+            boolean ok=OAuthStore.save(context,access,refresh,expires);
+            DiagnosticLog.note(ok?"OAuth: encrypted session saved":"OAuth: session storage failed");
+            return ok;
+        }catch(Exception e){DiagnosticLog.failure("OAuth session storage failed",e);return false;}
+    }
+    static boolean forget(android.content.Context c){
+        remember=false;
+        try{return OAuthStore.forget(c);}
+        catch(Exception e){DiagnosticLog.failure("OAuth local unlink failed",e);return false;}
+    }
+    private static native void nativeInit(String access,String refresh);
+    static native void retryConnection();
+    static native boolean tokenBusy();
     static native void pump();
     static native int authState();
     static native void disconnect();
