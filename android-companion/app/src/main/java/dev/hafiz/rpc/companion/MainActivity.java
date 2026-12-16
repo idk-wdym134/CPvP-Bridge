@@ -28,8 +28,8 @@ public final class MainActivity extends Activity {
         }catch(Throwable error){DiagnosticLog.failure("Engine activity registration failed",error);}
         DiagnosticLog.browserInfo(this);
         LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(28,28,28,28);
-        TextView title=new TextView(this);title.setText("CraftRelay Companion - Alpha 4.3");title.setTextSize(22);layout.addView(title);
-        TextView instructions=new TextView(this);instructions.setText("First start: authorize using Discord's official screen. Later starts reuse the encrypted login or refresh it automatically. Wait for Discord authorized, then use the Alpha 4 JAR and /rpc on. Stop bridge clears activity without forgetting login. No passwords or tokens are requested.");layout.addView(instructions);
+        TextView title=new TextView(this);title.setText("CraftRelay Companion - Alpha 4.4");title.setTextSize(22);layout.addView(title);
+        TextView instructions=new TextView(this);instructions.setText("First start: authorize using Discord's official screen. Later starts reuse the encrypted login or refresh it automatically. Once linked, Discord does not need to be open. The foreground engine stays active when you close this screen. Wait for Discord authorized, then use the Alpha 4 JAR and /rpc on. Stop bridge clears activity without forgetting login. No passwords or tokens are requested.");layout.addView(instructions);
         String code=pairingCode(this);
         TextView key=new TextView(this);key.setText(code);key.setTextIsSelectable(true);layout.addView(key);
         Button copy=new Button(this);copy.setText("Copy pairing code");copy.setOnClickListener(v->{
