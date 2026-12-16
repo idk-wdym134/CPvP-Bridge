@@ -1,3 +1,7 @@
+# CraftRelay — Alpha 4.4 Standalone Presence Engine
+
+APK-only, versionCode 8; use the Alpha 4 JAR. Official SDK and encrypted OAuth unchanged. User-started foreground service stays active after closing UI, requests Android sticky recreation only with a saved login and user intent, and offers Stop bridge in the notification. No boot receiver or wake lock. Offline reconnect watchdog uses capped backoff; initial interactive authorization still times out. Clear is retried and deferred to authenticated reconnect; remote removal remains unverified. SDK numeric status/error diagnostics contain no credentials. Force stop and OEM restrictions can prevent recovery. CI and device testing required.
+
 # CraftRelay — Alpha 4.3 Persistent Authentication (Alpha 4 JAR)
 
 - APK-only, versionCode 7; same app ID, OAuth scopes, Android ARM64 ABI and wire protocol.
