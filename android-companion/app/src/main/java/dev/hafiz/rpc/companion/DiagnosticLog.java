@@ -32,7 +32,7 @@ final class DiagnosticLog {
                 else android.os.Process.killProcess(android.os.Process.myPid());
             }
         });
-        note("=== CraftRelay Companion 0.1.0-alpha.4.3 process start ===");
+        note("=== CraftRelay Companion 0.1.0-alpha.4.4 process start ===");
         note("Android API "+Build.VERSION.SDK_INT+"; device "+Build.MANUFACTURER+" "+Build.MODEL+
              "; ABI "+String.join(",",Build.SUPPORTED_ABIS)+"; PID "+android.os.Process.myPid());
         previousExit(context);
