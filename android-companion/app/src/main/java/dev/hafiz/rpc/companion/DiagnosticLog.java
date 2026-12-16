@@ -32,7 +32,7 @@ final class DiagnosticLog {
                 else android.os.Process.killProcess(android.os.Process.myPid());
             }
         });
-        note("=== CraftRelay Companion 0.1.0-alpha.4.1 process start ===");
+        note("=== CraftRelay Companion 0.1.0-alpha.4.2 process start ===");
         note("Android API "+Build.VERSION.SDK_INT+"; device "+Build.MANUFACTURER+" "+Build.MODEL+
              "; ABI "+String.join(",",Build.SUPPORTED_ABIS)+"; PID "+android.os.Process.myPid());
         previousExit(context);
@@ -89,6 +89,11 @@ final class DiagnosticLog {
             Throwable current=error;
             for(int n=0;current!=null&&n<5;n++,current=current.getCause()){
                 out.append("\n  ").append(current.getClass().getName());
+                // Extract only a JVM method signature and class, never a raw exception message.
+                if(current instanceof NoSuchMethodError && current.getMessage()!=null){
+                    var m=java.util.regex.Pattern.compile("No (?:static |virtual |interface )?method ([A-Za-z0-9_$<>]+\\([A-Za-z0-9_/$;\\[\\]]*\\)[A-Za-z0-9_/$;\\[\\]]+) in class (L[A-Za-z0-9_/$]+;)").matcher(current.getMessage());
+                    if(m.find())out.append("\n    Missing method: ").append(m.group(2)).append("->").append(m.group(1));
+                }
                 StackTraceElement[] trace=current.getStackTrace();
                 for(int i=0;i<Math.min(trace.length,64);i++)out.append("\n    at ").append(trace[i]);
             }

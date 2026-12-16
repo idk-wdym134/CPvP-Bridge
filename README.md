@@ -1,3 +1,12 @@
+# CraftRelay — Alpha 4.2 Companion OAuth crash fix (Alpha 4 JAR)
+
+- Confirmed the official SDK input's SHA-256 matches the Alpha 4.1 build. Bytecode maps AuthenticationActivity.java:49 to WindowCompat.setDecorFitsSystemWindows(Window, boolean), introduced in AndroidX Core 1.5.0. Browser 1.8.0 alone declares Core 1.1.0; the local SDK AAR has no Maven transitive dependency metadata.
+- Explicitly declare AndroidX Core 1.13.1; keep Browser 1.8.0, ARM64, minSdk 26, compileSdk 35, targetSdk 34 and the original SDK input.
+- Preflight the authentication method signatures before starting the foreground service. On a linkage failure, the app stays on the main screen and records the error. Diagnostics include strictly filtered JVM missing-method signatures, not raw OAuth messages.
+- APK version 0.1.0-alpha.4.2, versionCode 6. No changes to the Minecraft Alpha 4 JAR, wire protocol, app ID, scopes, PKCE flow or clear/disconnect logic. Direct RPC is deliberately not substituted, so we can test the OAuth stale-presence hypothesis.
+- Install the APK, keep the existing Alpha 4 JAR, tap Link Discord / Start bridge, authorize, and test /rpc off, Stop bridge, heartbeat expiry and normal game exit. Export latestlog.txt if any step fails. Debug signing may require reinstall and re-pairing; export the log first.
+- Build and on-device OAuth verification are required. This patch targets the diagnosed linkage error, not a proven fix for all crashes or stale presence.
+
 # CraftRelay — Alpha 4.1 Companion Diagnostics (Alpha 4 JAR)
 
 ## APK-only diagnostics update
