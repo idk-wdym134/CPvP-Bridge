@@ -25,7 +25,7 @@ final class TrainingMenu extends GenericContainerScreenHandler {
     static void open(ServerPlayerEntity p,boolean roster){
         p.openHandledScreen(new SimpleNamedScreenHandlerFactory(
             (sync,inv,player)->new TrainingMenu(sync,inv,p,new SimpleInventory(27),roster),
-            Text.literal(roster?"CPvP - Select Teammates":"CPvP Training Menu")));
+            Text.literal(roster?"CPvP - Select Teammates":"CPvP Training Menu | Alpha 4")));
     }
     private TrainingMenu(int sync,PlayerInventory inv,ServerPlayerEntity p,SimpleInventory icons,boolean roster){
         super(ScreenHandlerType.GENERIC_9X3,sync,inv,icons,3);
@@ -44,13 +44,15 @@ final class TrainingMenu extends GenericContainerScreenHandler {
     private void refresh(){
         icons.clear();
         var sel=Training.selection(owner);
+        var activeNames=new java.util.HashSet<String>();
+        if(!roster)for(var bot:Training.bots(owner.getServer()))activeNames.add(bot.getGameProfile().getName());
         for(int i=0;i<Training.IDS.length;i++){
             String id=Training.IDS[i],name=Training.NAMES[i];
             ItemStack head=icon(Items.PLAYER_HEAD,name,Training.ROLES[i],
                 roster?(id.equals("diansu")?"Opposing boss":sel.allies.contains(id)?"Selected teammate":"Click to select"):
-                    (Training.bots(owner.getServer()).stream().anyMatch(b->b.getGameProfile().getName().equals(name))?"Active":"Offline"),
+                    (activeNames.contains(name)?"Active":"Offline"),
                 roster?"Click to toggle":"Left: spawn solo | Right: despawn");
-            head.getOrCreateNbt().putString("SkullOwner",name);
+            if(sel.namedSkins)head.getOrCreateNbt().putString("SkullOwner",name);
             icons.setStack(i,head);
         }
         if(roster){
@@ -65,7 +67,7 @@ final class TrainingMenu extends GenericContainerScreenHandler {
         put(13,Items.DIAMOND_SWORD,"Free For All","Experimental bot-vs-bot targeting");
         put(14,Items.LIME_WOOL,"Start "+sel.mode,"Use Survival on clear, flat ground");
         put(15,Items.REDSTONE_BLOCK,"Stop / Despawn All");
-        put(16,Items.COMPASS,"Locator: "+(sel.locator?"ON":"OFF"));
+        put(16,Items.COMPASS,"Locator: "+(sel.locator?"ON":"OFF"),"Named skins: "+(sel.namedSkins?"ON":"OFF"),"/cpvp skins on/off");
         put(17,Items.ENDER_PEARL,"Recall Bots","Safe nearby ground");
         put(18,Items.GREEN_WOOL,"Easy");
         put(19,Items.YELLOW_WOOL,"Normal");

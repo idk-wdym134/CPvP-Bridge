@@ -3,7 +3,7 @@ plugins {
     id 'java'
 }
 group = 'dev.hafiz'
-version = '0.3.0-alpha.3'
+version = '0.4.0-alpha.4'
 base { archivesName = 'cpvp-core' }
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }

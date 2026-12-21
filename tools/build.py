@@ -4,7 +4,7 @@ only AFTER Loom has remapped the newly compiled code. No third-party JARs are bu
 import base64, bz2, hashlib, io, json, pathlib, re, shutil, struct, sys, zipfile
 from prime_patch import patch as patch_prime
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-VERSION = '0.3.0-alpha.3'
+VERSION = '0.4.0-alpha.4'
 PREFIX = 'data/cpvp/functions/'
 PKG = 'dev/hafiz/cpvp/'
 ROLES = {
@@ -28,7 +28,7 @@ def prepare():
         # Keep lowercase function/scoreboard IDs, but use the real account casing.
         text = text.replace('name=syuspikee', 'name=SyuSpikee')
         text = re.sub(r'\bplayer syuspikee(?=\s|$)', 'player SyuSpikee', text)
-        text = text.replace('[Carpet PvP A6]', '[Carpet PvP A7]').replace('Content SMP | Invictus Engine Update', 'CPvP Bridge Alpha 2')
+        text = text.replace('[Carpet PvP A6]', '[Carpet PvP A7]').replace('Content SMP | Invictus Engine Update', 'CPvP Bridge Alpha 4')
         role = re.match(PREFIX+r'internal/([^/]+)/', path)
         if role and role[1] in ROLES:
             text = text.replace('@p[tag=cp4_target,tag=!cp4_bot,gamemode=survival', '@p[tag=cp7_enemy,gamemode=survival')

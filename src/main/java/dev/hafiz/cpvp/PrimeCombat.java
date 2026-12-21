@@ -37,8 +37,9 @@ final class PrimeCombat {
     }
 
     private static void tick(MinecraftServer server) {
-        for (ServerPlayerEntity p : Training.bots(server)) {
-            if (!fake.isInstance(p) || !p.getScoreboardTags().contains("cp6_prime_bot")) continue;
+        // Iterate the existing player list: avoid building a stream/list on every server tick.
+        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+            if (!Training.owned(p) || !fake.isInstance(p) || !p.getScoreboardTags().contains("cp6_prime_bot")) continue;
             boolean active = p.isAlive() && p.getScoreboardTags().contains("cp6_form")
                 && p.getScoreboardTags().contains("cp6_abilities")
                 && !p.getScoreboardTags().contains("cp6_remove")

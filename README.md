@@ -123,3 +123,7 @@ Built for modded PvP training.
 ## Alpha 3 development
 
 Native Invictus Energy Cell consumption (hotbar 4), Cheirosiphon bursts (hotbar 2), and the native Ghastly callback are added for Diansu and SyuSpikee. Existing Amarite integration is unchanged. Team/FFA special ability restrictions remain. Gameplay validation is pending.
+
+## Alpha 4 development (experimental)
+
+The first Alpha 4 pass focuses on lower overhead without changing combat behavior: shared locator snapshots and idle packet suppression, single-pass menu bot lookup, one angle calculation per marker per frame, and allocation-free iteration of the server player list in the Ghastly hook. The menu now identifies Alpha 4. Use `/cpvp skins off` for default menu/HUD heads on slow connections and `/cpvp skins on` to restore named skins. This does not disable Minecraft's own skin requests. Build and runtime validation are pending. See [BUILD.md](BUILD.md) for test instructions. LiveBridge and boss balance remain planned.

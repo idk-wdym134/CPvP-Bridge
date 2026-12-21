@@ -1,12 +1,12 @@
-# CPvP Bridge Alpha 3 — test build
+# CPvP Bridge Alpha 4 — test build
 
 Minecraft Java 1.19.2, Quilt Loader 0.29.1+, Java 17+, Carpet 1.4.84,
 QFAPI 4.0.0-beta.30 / QSL 3.0.0-beta.29. Install compatible gameplay mods separately.
 
 ## Build
-GitHub Actions: select the dev/alpha-3 branch, Build CPvP Bridge.
-Use the successful CPvP-Bridge-alpha3 artifact, which must contain
-CPvP-Bridge-0.3.0-alpha.3.jar. Local: install Java 17, Python 3, Gradle 8.6;
+GitHub Actions: select the dev/alpha-4 branch, Build CPvP Bridge.
+Use the successful CPvP-Bridge-alpha4 artifact, which must contain
+CPvP-Bridge-0.4.0-alpha.4.jar. Local: install Java 17, Python 3, Gradle 8.6;
 run gradle --no-daemon build. Loom compiles against real Minecraft/Yarn/Fabric API.
 The project-owned legacy class files are merged only after remapping.
 Old compile-api stubs are not used.
@@ -16,7 +16,7 @@ Old compile-api stubs are not used.
 2. Remove the legacy Amarite/Invictus bridge JARs and any earlier unified CPvP Bridge JAR.
 3. Remove the standalone CPvP Alpha 6 training datapack from world/datapacks.
    Keep the separate cpvp_arena datapack in Void Training Arena v2.
-4. Install Alpha 3 and dependencies, enter the world and run /reload if needed.
+4. Install Alpha 4 and dependencies, enter the world and run /reload if needed.
 5. Stand on flat arena ground (e.g. /cpvp arena center), switch to Survival.
 6. /cpvp:menu opens a vanilla chest UI. Left-click head spawns a solo bot;
    right-click despawns. Choose a mode, teammates if applicable, and Start.
@@ -44,3 +44,10 @@ Old compile-api stubs are not used.
   full ability-aware team combat, or persistent loadout editor.
 
 Alpha 3: test Solo Diansu/SyuSpikee on Normal or Hard. Energy Cell is native food and supports natural regeneration. Cheirosiphon uses native use and Ghastly callback; native ammo, overheating and cooldowns remain. Check /cpvp debug invictus and latest.log. Flight AI is not included.
+
+## Alpha 4 performance pass — validation required
+- The locator snapshots active bots once per dimension per update only if an eligible human needs it; empty packets are suppressed after the first clear. Update cadence remains 10 ticks.
+- `/cpvp skins off` disables named profile lookup in the CPvP menu and locator, using default heads. Reopen the menu; the locator updates on its next active packet. `/cpvp skins on` restores the original behavior. This per-player option is session-only. It does not disable the game's own entity skin requests.
+- Menu refresh scans active bots once, and the Ghastly tick hook iterates the existing server player list. Combat timing, cooldowns and boss balance are unchanged.
+- Test an idle world, Solo Diansu, Raid and all eight bots; toggle locator/skins, stop a match, and check latest.log for errors. Compare server MSPT with Alpha 3 under the same conditions. No performance gain or runtime compatibility is claimed until measured.
+- LiveBridge, Diansu flight/balance and full team-ability support remain future work.

@@ -27,7 +27,7 @@ final class Training {
     static final class Selection {
         String mode="solo", solo="diansu";
         final Set<String> allies=new LinkedHashSet<>();
-        boolean locator=true;
+        boolean locator=true, namedSkins=true, locatorHadMarkers=false;
     }
     static Selection selection(ServerPlayerEntity p) {
         return selections.computeIfAbsent(p.getServer(),s->new HashMap<>()).computeIfAbsent(p.getUuid(),u->new Selection());
@@ -122,6 +122,7 @@ final class Training {
             root.then(debug);
             root.then(literal("respawn").then(literal("on").executes(c->f(player(c.getSource()),"respawn_on"))).then(literal("off").executes(c->f(player(c.getSource()),"respawn_off"))));
             root.then(literal("locator").then(literal("on").executes(c->locator(player(c.getSource()),true))).then(literal("off").executes(c->locator(player(c.getSource()),false))));
+            root.then(literal("skins").then(literal("on").executes(c->skins(player(c.getSource()),true))).then(literal("off").executes(c->skins(player(c.getSource()),false))));
             root.then(literal("recall").then(literal("all").executes(c->recall(player(c.getSource())))));
             var arena=literal("arena");
             for(String n:List.of("hub","center","enchant","enchant_supplies","spectator","return","repair"))
@@ -134,9 +135,15 @@ final class Training {
         ServerLifecycleEvents.SERVER_STOPPED.register(selections::remove);
     }
     static int locator(ServerPlayerEntity p,boolean on){
-        selection(p).locator=on;
+        Selection sel=selection(p);
+        sel.locator=on;
         message(p,"Locator "+(on?"ON":"OFF"));
-        if(!on)send(p,List.of());
+        if(!on){send(p,List.of());sel.locatorHadMarkers=false;}
+        return 1;
+    }
+    static int skins(ServerPlayerEntity p,boolean on){
+        selection(p).namedSkins=on;
+        message(p,"Named skins "+(on?"ON":"OFF (default heads; no CPvP skin lookup)")+". Reopen the menu to refresh.");
         return 1;
     }
     static int locate(ServerPlayerEntity p,String name){
@@ -168,11 +175,30 @@ final class Training {
     }
     private static void tick(MinecraftServer server){
         if(server.getTicks()%10!=0)return;
-        List<ServerPlayerEntity> bots=bots(server);
-        for(ServerPlayerEntity p:server.getPlayerManager().getPlayerList()){
-            if(owned(p)||!p.getScoreboardTags().contains("cp4_target"))continue;
-            if(!selection(p).locator)continue;
-            send(p,bots.stream().filter(b->b.isAlive()&&b.getWorld()==p.getWorld()&&!b.getScoreboardTags().contains("cp6_remove")).limit(8).toList());
+        // Build one dimension-indexed snapshot only when a locator actually needs it.
+        Map<UUID,Selection> known=selections.get(server);
+        Map<net.minecraft.world.World,List<ServerPlayerEntity>> byWorld=null;
+        List<ServerPlayerEntity> players=server.getPlayerManager().getPlayerList();
+        for(ServerPlayerEntity p:players){
+            if(owned(p))continue;
+            Selection sel=known==null?null:known.get(p.getUuid());
+            if(!p.getScoreboardTags().contains("cp4_target")){
+                if(sel!=null&&sel.locatorHadMarkers){send(p,List.of());sel.locatorHadMarkers=false;}
+                continue;
+            }
+            if(sel==null)sel=selection(p);
+            if(!sel.locator||!ServerPlayNetworking.canSend(p,CHANNEL))continue;
+            if(byWorld==null){
+                byWorld=new IdentityHashMap<>();
+                for(ServerPlayerEntity b:players){
+                    if(!owned(b)||!b.isAlive()||b.getScoreboardTags().contains("cp6_remove"))continue;
+                    List<ServerPlayerEntity> active=byWorld.computeIfAbsent(b.getWorld(),w->new ArrayList<>());
+                    if(active.size()<8)active.add(b);
+                }
+            }
+            List<ServerPlayerEntity> active=byWorld.getOrDefault(p.getWorld(),List.of());
+            if(!active.isEmpty()||sel.locatorHadMarkers)send(p,active);
+            sel.locatorHadMarkers=!active.isEmpty();
         }
     }
     private static void send(ServerPlayerEntity p,List<ServerPlayerEntity> bots){
@@ -184,6 +210,8 @@ final class Training {
             buf.writeDouble(b.getX());buf.writeDouble(b.getZ());
             buf.writeBoolean(b.getScoreboardTeam()!=null&&b.getScoreboardTeam().getName().equals("cp7_allies"));
         }
+        // Optional trailing flag: older senders omit it, older receivers ignore it.
+        buf.writeBoolean(selection(p).namedSkins);
         ServerPlayNetworking.send(p,CHANNEL,buf);
     }
 }
