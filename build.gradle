@@ -3,7 +3,7 @@ plugins {
     id 'java'
 }
 group = 'dev.hafiz'
-version = '0.4.0-alpha.4'
+version = '0.4.0-alpha.4.1'
 base { archivesName = 'cpvp-core' }
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
@@ -27,6 +27,7 @@ tasks.register('generateTrainingPack', Exec) {
     inputs.file('legacy/alpha6-data.b64')
     inputs.file('tools/build.py')
     inputs.file('tools/prime_patch.py')
+    inputs.file('tools/combat_patch.py')
     outputs.dir(generated)
     commandLine 'python3', 'tools/build.py', 'prepare'
 }

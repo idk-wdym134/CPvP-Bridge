@@ -3,8 +3,9 @@
 only AFTER Loom has remapped the newly compiled code. No third-party JARs are bundled."""
 import base64, bz2, hashlib, io, json, pathlib, re, shutil, struct, sys, zipfile
 from prime_patch import patch as patch_prime
+from combat_patch import patch as patch_combat
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-VERSION = '0.4.0-alpha.4'
+VERSION = '0.4.0-alpha.4.1'
 PREFIX = 'data/cpvp/functions/'
 PKG = 'dev/hafiz/cpvp/'
 ROLES = {
@@ -28,7 +29,7 @@ def prepare():
         # Keep lowercase function/scoreboard IDs, but use the real account casing.
         text = text.replace('name=syuspikee', 'name=SyuSpikee')
         text = re.sub(r'\bplayer syuspikee(?=\s|$)', 'player SyuSpikee', text)
-        text = text.replace('[Carpet PvP A6]', '[Carpet PvP A7]').replace('Content SMP | Invictus Engine Update', 'CPvP Bridge Alpha 4')
+        text = text.replace('[Carpet PvP A6]', '[Carpet PvP A7]').replace('Content SMP | Invictus Engine Update', 'CPvP Bridge Alpha 4.1')
         role = re.match(PREFIX+r'internal/([^/]+)/', path)
         if role and role[1] in ROLES:
             text = text.replace('@p[tag=cp4_target,tag=!cp4_bot,gamemode=survival', '@p[tag=cp7_enemy,gamemode=survival')
@@ -105,6 +106,7 @@ tag @s remove cp7_self
     # Existing function menu remains available for old callers.
     append('menu', 'tellraw @s [{"text":"[OPEN CHEST MENU]","color":"aqua","clickEvent":{"action":"run_command","value":"/cpvp:menu"}}]')
     patch_prime(data)
+    patch_combat(data)
     for path, text in data.items():
         assert path.startswith('data/') and '..' not in pathlib.PurePosixPath(path).parts
         if path.endswith('.json'):
@@ -120,7 +122,7 @@ tag @s remove cp7_self
         p=out/path
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding='utf-8')
-    (out/'pack.mcmeta').write_text(json.dumps({'pack':{'pack_format':10,'description':'CPvP Training Alpha 7.1 - bundled'}}), encoding='utf-8')
+    (out/'pack.mcmeta').write_text(json.dumps({'pack':{'pack_format':10,'description':'CPvP Training Alpha 7.2 - bundled'}}), encoding='utf-8')
     print('Validated and generated', len(data), 'Alpha 7 resources')
 
 def package():

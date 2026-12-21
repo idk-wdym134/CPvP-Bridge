@@ -1,12 +1,12 @@
-# CPvP Bridge Alpha 4 — test build
+# CPvP Bridge Alpha 4.1 — test build
 
 Minecraft Java 1.19.2, Quilt Loader 0.29.1+, Java 17+, Carpet 1.4.84,
 QFAPI 4.0.0-beta.30 / QSL 3.0.0-beta.29. Install compatible gameplay mods separately.
 
 ## Build
 GitHub Actions: select the dev/alpha-4 branch, Build CPvP Bridge.
-Use the successful CPvP-Bridge-alpha4 artifact, which must contain
-CPvP-Bridge-0.4.0-alpha.4.jar. Local: install Java 17, Python 3, Gradle 8.6;
+Use the successful CPvP-Bridge-alpha4.1 artifact, which must contain
+CPvP-Bridge-0.4.0-alpha.4.1.jar. Local: install Java 17, Python 3, Gradle 8.6;
 run gradle --no-daemon build. Loom compiles against real Minecraft/Yarn/Fabric API.
 The project-owned legacy class files are merged only after remapping.
 Old compile-api stubs are not used.
@@ -16,7 +16,7 @@ Old compile-api stubs are not used.
 2. Remove the legacy Amarite/Invictus bridge JARs and any earlier unified CPvP Bridge JAR.
 3. Remove the standalone CPvP Alpha 6 training datapack from world/datapacks.
    Keep the separate cpvp_arena datapack in Void Training Arena v2.
-4. Install Alpha 4 and dependencies, enter the world and run /reload if needed.
+4. Install Alpha 4.1 and dependencies, enter the world and run /reload if needed.
 5. Stand on flat arena ground (e.g. /cpvp arena center), switch to Survival.
 6. /cpvp:menu opens a vanilla chest UI. Left-click head spawns a solo bot;
    right-click despawns. Choose a mode, teammates if applicable, and Start.
@@ -51,3 +51,9 @@ Alpha 3: test Solo Diansu/SyuSpikee on Normal or Hard. Energy Cell is native foo
 - Menu refresh scans active bots once, and the Ghastly tick hook iterates the existing server player list. Combat timing, cooldowns and boss balance are unchanged.
 - Test an idle world, Solo Diansu, Raid and all eight bots; toggle locator/skins, stop a match, and check latest.log for errors. Compare server MSPT with Alpha 3 under the same conditions. No performance gain or runtime compatibility is claimed until measured.
 - LiveBridge, Diansu flight/balance and full team-ability support remain future work.
+
+## Alpha 4.1 combat movement
+- All eight melee roles now close distance first. No fixed 40-tick left/right movement cycle in melee. Attack and critical routines, shield use, native abilities and cooldown values are retained.
+- Assassin, swordsman, ClownPierce and SyuSpikee have short cooldown-gated dodges (3–5 ticks) on selected attacks. Guardian and WinSweep emphasize shield/critical and spacing respectively; Diansu favors forward pressure. Nearby-bot avoidance is also short and only in reach. Healing uses straight retreat; sniper holds a firing band and backs off if rushed.
+- Test on the flat training arena: walk away from a bot, stop about 3 blocks away, observe whether it closes and swings; then test movement during healing/ability phases. Try each role on Normal and Hard, then Raid and FFA. Compare to Alpha 4.0. Check latest.log for datapack or command errors.
+- This is a scripted range-first controller, not pathfinding, adaptive learning, or verified human-like combat. It does not add obstacle or void-edge navigation. Legacy ability restrictions in team/FFA remain. In-game tuning is required.

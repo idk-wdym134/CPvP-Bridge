@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "cpvp_bridge",
-  "version": "0.4.0-alpha.4",
+  "version": "0.4.0-alpha.4.1",
   "name": "CPvP Bridge",
   "description": "Experimental unified bridge and bundled Carpet PvP training pack for private Quilt 1.19.2 training worlds.",
   "environment": "*",

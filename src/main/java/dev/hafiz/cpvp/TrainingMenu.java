@@ -25,7 +25,7 @@ final class TrainingMenu extends GenericContainerScreenHandler {
     static void open(ServerPlayerEntity p,boolean roster){
         p.openHandledScreen(new SimpleNamedScreenHandlerFactory(
             (sync,inv,player)->new TrainingMenu(sync,inv,p,new SimpleInventory(27),roster),
-            Text.literal(roster?"CPvP - Select Teammates":"CPvP Training Menu | Alpha 4")));
+            Text.literal(roster?"CPvP - Select Teammates":"CPvP Training Menu | Alpha 4.1")));
     }
     private TrainingMenu(int sync,PlayerInventory inv,ServerPlayerEntity p,SimpleInventory icons,boolean roster){
         super(ScreenHandlerType.GENERIC_9X3,sync,inv,icons,3);
